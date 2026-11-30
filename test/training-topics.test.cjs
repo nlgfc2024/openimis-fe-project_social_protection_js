@@ -111,7 +111,9 @@ function load(file, dependencies) {
   return module.exports;
 }
 
-function pickerHarness({ value, readOnly = false, fail = false, autoSelectProgrammeModules = false } = {}) {
+function pickerHarness({ value, readOnly = false, fail = false, autoSelectProgrammeModules = false,
+  programmeId = 'encoded-plan', locked = readOnly, renderControl = true,
+  drafts = { readTrainingModuleDraft: () => null, saveTrainingModuleDraft: () => {} } } = {}) {
   const states = [];
   let cursor = 0;
   let effect;
@@ -142,10 +144,12 @@ function pickerHarness({ value, readOnly = false, fail = false, autoSelectProgra
     '../actions': { fetchProgrammeModules: (id) => id },
     '../constants': { MODULE_NAME: 'projectSocialProtection' },
     '../util/trainingSetup': load('util/trainingSetup.js', {}),
+    '../util/trainingModuleDraft': drafts,
   }).default;
   const render = () => {
     cursor = 0;
-    return Picker({ programmeId: 'encoded-plan', value: currentValue, savedModules: value, readOnly, autoSelectProgrammeModules,
+    return Picker({ programmeId, value: currentValue, savedModules: value, readOnly, locked,
+      renderControl, autoSelectProgrammeModules,
       onStateChange: (update) => { updates.push(update); if ('trainingModules' in update) currentValue = update.trainingModules; } });
   };
   return { render, run: () => effect(), updates, requests };
@@ -194,6 +198,63 @@ test('new Training preselects programme modules for empty initial values; existi
   existing.render(); existing.run();
   await new Promise(setImmediate);
   assert.equal('trainingModules' in existing.updates.at(-1), false);
+});
+
+test('refresh restores only draft modules for the same programme, including an empty selection', async () => {
+  const cached = new Map();
+  const drafts = {
+    readTrainingModuleDraft: (id) => cached.has(id) ? cached.get(id) : null,
+    saveTrainingModuleDraft: (id, modules) => cached.set(id, modules.map((module) => module.id)),
+  };
+  const create = async (props = {}) => {
+    const harness = pickerHarness({ autoSelectProgrammeModules: true, drafts, ...props });
+    harness.render(); harness.run();
+    await new Promise(setImmediate);
+    return harness;
+  };
+  const first = await create();
+  nodes(first.render()).find((node) => node.type === 'Autocomplete').props.onChange([{ id: 'b' }]);
+  const refreshed = await create();
+  assert.deepEqual(refreshed.updates.at(-1).trainingModules.map((module) => module.id), ['b']);
+  const other = await create({ programmeId: 'other-programme' });
+  assert.deepEqual(other.updates.at(-1).trainingModules.map((module) => module.id), ['a', 'b']);
+  nodes(refreshed.render()).find((node) => node.type === 'Autocomplete').props.onChange([]);
+  assert.deepEqual((await create()).updates.at(-1).trainingModules, []);
+  for (const props of [{ readOnly: true, locked: false }, { renderControl: false }]) {
+    assert.deepEqual((await create(props)).updates.at(-1).trainingModules.map((module) => module.id), ['a', 'b']);
+  }
+  const existing = await create({ autoSelectProgrammeModules: false, value: [{ id: 'a' }] });
+  assert.equal('trainingModules' in existing.updates.at(-1), false);
+});
+
+test('draft storage persists only module IDs and tolerates unavailable or invalid storage', () => {
+  const previousWindow = global.window;
+  const saved = new Map();
+  const drafts = load('util/trainingModuleDraft.js', {});
+  try {
+    global.window = { sessionStorage: {
+      getItem: (key) => saved.has(key) ? saved.get(key) : null,
+      setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key),
+    } };
+    assert.equal(drafts.readTrainingModuleDraft('rmep'), null);
+    drafts.saveTrainingModuleDraft('rmep', [{ id: 'b', name: 'Not persisted' }]);
+    assert.deepEqual(drafts.readTrainingModuleDraft('rmep'), ['b']);
+    assert.equal(drafts.readTrainingModuleDraft('upg'), null);
+    assert.equal([...saved.values()][0], '["b"]');
+    drafts.clearTrainingModuleDraft('rmep');
+    assert.equal(drafts.readTrainingModuleDraft('rmep'), null);
+    saved.set('projectSocialProtection.trainingModuleDraft.rmep', '{bad json');
+    assert.equal(drafts.readTrainingModuleDraft('rmep'), null);
+    saved.set('projectSocialProtection.trainingModuleDraft.rmep', '[{}]');
+    assert.equal(drafts.readTrainingModuleDraft('rmep'), null);
+    global.window = { get sessionStorage() { throw new Error('Disabled'); } };
+    assert.equal(drafts.readTrainingModuleDraft('rmep'), null);
+    assert.doesNotThrow(() => drafts.saveTrainingModuleDraft('rmep', []));
+    assert.doesNotThrow(() => drafts.clearTrainingModuleDraft('rmep'));
+  } finally {
+    if (previousWindow === undefined) delete global.window;
+    else global.window = previousWindow;
+  }
 });
 
 test('locked picker preserves deleted catalogue snapshots without querying or resetting', () => {

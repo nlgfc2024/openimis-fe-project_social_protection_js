@@ -26,6 +26,12 @@ can change on the details page until attendance has been recorded, including
 attendance subsequently cleared. The number of topics remains read-only.
 WORK fields and payloads are unchanged.
 
+Unsaved module selections survive refresh within the same browser tab, separately
+for each programme. Only module IDs are stored in session storage. A successful
+create or the form's Back action clears that draft; a failed save keeps it.
+Hidden/read-only fields use programme defaults, and existing Trainings use their
+saved selection rather than a creation draft.
+
 Requires the backend topic-list migrations and companion language-pack labels.
 Related: nlgfc2024/openimis-be-project_social_protection_py#21,
 nlgfc2024/openimis-be-project_social_protection_py#26 and

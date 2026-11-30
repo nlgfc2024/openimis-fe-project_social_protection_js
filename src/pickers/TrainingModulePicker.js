@@ -5,6 +5,7 @@ import { Autocomplete, decodeId, useModulesManager, useTranslations } from '@ope
 import { fetchProgrammeModules } from '../actions';
 import { MODULE_NAME } from '../constants';
 import { decodeTrainingReferenceId } from '../util/trainingSetup';
+import { readTrainingModuleDraft, saveTrainingModuleDraft } from '../util/trainingModuleDraft';
 
 export default function TrainingModulePicker({ programmeId, value, savedModules, readOnly, locked = readOnly,
   renderControl = true, autoSelectProgrammeModules = false, onStateChange }) {
@@ -35,9 +36,11 @@ export default function TrainingModulePicker({ programmeId, value, savedModules,
           id: decodeTrainingReferenceId(module.id, decodeId) }));
         setOptions(modules);
         setLoading(false);
+        const draft = autoSelectProgrammeModules && !readOnly && renderControl
+          ? readTrainingModuleDraft(programmeId) : null;
         latest.current.onStateChange({ trainingModuleLoading: false, trainingModuleLoadError: false,
           ...(autoSelectProgrammeModules || latest.current.value === undefined
-            ? { trainingModules: modules } : {}) });
+            ? { trainingModules: draft === null ? modules : modules.filter((module) => draft.includes(module.id)) } : {}) });
       } catch (_) {
         if (!active) return;
         setError(true);
@@ -46,7 +49,7 @@ export default function TrainingModulePicker({ programmeId, value, savedModules,
       }
     })();
     return () => { active = false; };
-  }, [dispatch, programmeId, locked, autoSelectProgrammeModules]);
+  }, [dispatch, programmeId, locked, autoSelectProgrammeModules, readOnly, renderControl]);
 
   if (!renderControl) return null;
   return <>
@@ -55,7 +58,9 @@ export default function TrainingModulePicker({ programmeId, value, savedModules,
       onChange={(selected) => {
         if (readOnly || locked || loading || error) return;
         const catalogue = new Map(options.map((module) => [module.id, module]));
-        onStateChange({ trainingModules: (selected || []).map((module) => catalogue.get(module.id) || module) });
+        const modules = (selected || []).map((module) => catalogue.get(module.id) || module);
+        if (autoSelectProgrammeModules) saveTrainingModuleDraft(programmeId, modules);
+        onStateChange({ trainingModules: modules });
       }}
       isLoading={loading} error={error} getOptionLabel={(module) => module.name}
       getOptionSelected={(option, selected) => option.id === selected.id}
