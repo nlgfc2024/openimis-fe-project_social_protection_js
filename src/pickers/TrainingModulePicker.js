@@ -50,7 +50,13 @@ export default function TrainingModulePicker({ programmeId, value, savedModules,
 
   if (!renderControl) return null;
   return <>
-    <Autocomplete multiple options={options} value={value || []} readOnly
+    <Autocomplete multiple options={options} value={value || []} readOnly={readOnly || locked || loading || error}
+      onInputChange={() => {}}
+      onChange={(selected) => {
+        if (readOnly || locked || loading || error) return;
+        const catalogue = new Map(options.map((module) => [module.id, module]));
+        onStateChange({ trainingModules: (selected || []).map((module) => catalogue.get(module.id) || module) });
+      }}
       isLoading={loading} error={error} getOptionLabel={(module) => module.name}
       getOptionSelected={(option, selected) => option.id === selected.id}
       renderInput={(props) => <TextField {...props} required label={t('project.trainingModules')}

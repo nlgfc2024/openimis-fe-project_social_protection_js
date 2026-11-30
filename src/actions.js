@@ -175,6 +175,8 @@ function formatProjectGQL(project) {
     ${project?.targetBeneficiaries != null && project.targetBeneficiaries !== ''
     ? `targetBeneficiaries: ${project.targetBeneficiaries}` : ''}
     ${project?.projectType !== 'TRAINING' && project?.workingDays ? `workingDays: ${project.workingDays}` : ''}
+    ${project?.projectType === 'TRAINING' && !project.trainingModulesLocked && Array.isArray(project.trainingModules)
+    ? `moduleIds: [${project.trainingModules.map((module) => `"${formatGQLString(decodeTrainingReferenceId(module.id, decodeId))}"`).join(', ')}]` : ''}
     ${project?.status ? `status: "${project.status}"` : ''}
     ${project?.projectType !== 'TRAINING' && project?.activity?.id ? `activityId: "${project.activity.id}"` : ''}
     ${project?.location?.uuid ? `locationId: "${project.location.uuid}"` : ''}

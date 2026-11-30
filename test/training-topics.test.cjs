@@ -166,15 +166,18 @@ test('read-only module display loads the programme query once and derives all mo
   assert.equal(update.trainingModules[0].topicCount, 2);
 });
 
-test('saved programme module membership is read-only', async () => {
+test('saved programme module membership is editable and reports changes', async () => {
   const harness = pickerHarness({ value: [{ id: 'b', name: 'Snapshot B', topicCount: 1 }] });
   harness.render(); harness.run();
   await new Promise(setImmediate);
   assert.equal('trainingModules' in harness.updates.at(-1), false);
   const picker = nodes(harness.render()).find((node) => node.type === 'Autocomplete');
   assert.equal(picker.props.value[0].name, 'Snapshot B');
-  assert.equal(picker.props.readOnly, true);
-  assert.equal(picker.props.onChange, undefined);
+  assert.equal(picker.props.readOnly, false);
+  picker.props.onChange([{ id: 'a', name: 'A', topicCount: 2 }]);
+  assert.deepEqual(harness.updates.at(-1).trainingModules.map((module) => module.id), ['a']);
+  picker.props.onChange([]);
+  assert.deepEqual(harness.updates.at(-1).trainingModules, []);
 });
 
 test('new Training preselects programme modules for empty initial values; existing selections stay unchanged', async () => {
@@ -184,8 +187,8 @@ test('new Training preselects programme modules for empty initial values; existi
     await new Promise(setImmediate);
     assert.deepEqual(harness.updates.at(-1).trainingModules.map((module) => module.id), ['a', 'b']);
     const picker = nodes(harness.render()).find((node) => node.type === 'Autocomplete');
-    assert.equal(picker.props.readOnly, true);
-    assert.equal(picker.props.onChange, undefined);
+    assert.equal(picker.props.readOnly, false);
+    assert.equal(typeof picker.props.onChange, 'function');
   }
   const existing = pickerHarness({ value: [] });
   existing.render(); existing.run();
@@ -200,6 +203,8 @@ test('locked picker preserves deleted catalogue snapshots without querying or re
   assert.equal(harness.updates.length, 0);
   const picker = nodes(tree).find((node) => node.type === 'Autocomplete');
   assert.equal(picker.props.readOnly, true);
+  picker.props.onChange([]);
+  assert.equal(harness.updates.length, 0);
   assert.equal(picker.props.value[0].name, 'Saved module');
   assert.equal(nodes(tree).some((node) => node.props.children === 'project.trainingModules.locked'), false);
 });

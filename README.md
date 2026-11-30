@@ -19,9 +19,11 @@ remain system-controlled. WORK fields keep their current behavior.
 
 When the backend deployment type is TRAINING, the form shows programme modules
 instead of a work Activity. Creation loads every catalogue page and preselects
-programme modules. No moduleIds or workingDays are sent: the backend creates the
-fixed topic list from all programme modules. Details use that fixed membership
-and order, with current catalogue labels. The number of topics is read-only.
+programme modules. With `trainingModules.visible: true` and `readOnly: false`,
+users can choose modules and the form sends their `moduleIds`. The backend
+validates programme membership and derives the topic count and order. Selection
+can change on the details page until attendance has been recorded, including
+attendance subsequently cleared. The number of topics remains read-only.
 WORK fields and payloads are unchanged.
 
 Requires the backend topic-list migrations and companion language-pack labels.
@@ -77,9 +79,10 @@ configuration defaults to WORK and hides the Training Modules menu and page.
 WORK project and enrollment queries omit session dates, training topics/modules,
 and module completion fields. Reload the application after changing deployment type.
 
-The programme module summary is read-only when visible: every programme
-module is assigned by the backend. `trainingModules.visible: false` hides the summary while module metadata still
-loads for validation and topic counts. Read-only settings never make it an editable selection. Creation loads
+Setting `trainingModules.readOnly: true` shows a read-only module summary;
+`trainingModules.visible: false` hides it while metadata still loads for validation
+and topic counts. New Trainings with either setting use all programme modules.
+Existing Trainings retain their selection. Creation loads
 `projectProgrammeModules`, which requires project search/create/update permission
 and programme access, not catalogue-management permission. Details preserve the
 Training's saved module membership and topic order.
