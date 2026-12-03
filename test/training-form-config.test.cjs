@@ -139,7 +139,7 @@ test('Training details honour readonly rules without applying creation defaults'
 });
 
 function pageHarness({ type = 'TRAINING', fail = false, saveStatus = 2, configurationWait = null } = {}) {
-  const states = [], calls = [], alerts = [];
+  const states = [], calls = [], alerts = [], clearedDrafts = [];
   let cursor = 0, effect, submitted, redirect, redirectState;
   const config = { fields: {
     name: rule({ required: true, readOnly: true, default: 'Configured training' }),
@@ -170,7 +170,8 @@ function pageHarness({ type = 'TRAINING', fail = false, saveStatus = 2, configur
       formatMessageWithValues: (_, __, key) => key, withModulesManager: identity,
       useHistory: () => ({ location: { pathname: '/benefitPlans/benefitPlan/plan/project/create',
         state: { benefitPlanId: 'plan', benefitPlanName: 'Programme' } },
-      replace: (path, state) => { redirect = path; redirectState = state; } }), coreAlert: () => {},
+      replace: (path, state) => { redirect = path; redirectState = state; },
+      goBack: () => { redirect = 'back'; } }), coreAlert: () => {},
       waitForMutation: () => ({ kind: 'wait' }),
     },
     'react-intl': { injectIntl: identity }, redux: { bindActionCreators: () => ({}) },
@@ -182,6 +183,7 @@ function pageHarness({ type = 'TRAINING', fail = false, saveStatus = 2, configur
     '../reducer': { ACTION_TYPE: {} }, '../components/ProjectHeadPanel': () => null,
     '../components/ProjectTabPanel': () => null,
     '../util/trainingSetup': load('util/trainingSetup.js'), '../util/trainingFormConfig': helpers,
+    '../util/trainingModuleDraft': { clearTrainingModuleDraft: (id) => clearedDrafts.push(id) },
     '../constants': { RIGHT_BENEFIT_PLAN_UPDATE: 160003, getMaxTargetBeneficiaries: () => 200,
       MIN_TARGET_BENEFICIARIES: 5, BENEFIT_PLAN_PROJECTS_TAB_VALUE: 'BenefitPlanProjectsTab' },
   }).default;
@@ -194,7 +196,7 @@ function pageHarness({ type = 'TRAINING', fail = false, saveStatus = 2, configur
   return {
     render: () => { cursor = 0; return nodes(Page(props)); },
     run: () => effect(), calls, alerts, submitted: () => submitted, redirect: () => redirect,
-    redirectState: () => redirectState,
+    redirectState: () => redirectState, clearedDrafts,
   };
 }
 
@@ -215,6 +217,7 @@ test('create page fetches backend configuration and applies defaults to validati
   assert.equal(page.submitted().targetBeneficiaries, null);
   assert.equal('hotspot' in page.submitted(), false);
   assert.equal(page.redirect(), '/projects');
+  assert.deepEqual(page.clearedDrafts, ['plan']);
 });
 
 test('failed Training save stays on the form and displays its error', async () => {
@@ -224,6 +227,7 @@ test('failed Training save stays on the form and displays its error', async () =
   page.render().find((node) => node.type === 'Form').props.save();
   await new Promise(setImmediate);
   assert.equal(page.redirect(), undefined);
+  assert.deepEqual(page.clearedDrafts, []);
   assert.deepEqual(page.alerts, []);
   assert.ok(page.render().some((node) => node.type === 'Typography'
     && node.props.children === 'Training validation failed'));
@@ -237,6 +241,16 @@ test('successful WORK creation returns to its phase Projects tab', async () => {
   await new Promise(setImmediate);
   assert.equal(page.redirect(), '/benefitPlans/benefitPlan/plan');
   assert.deepEqual(page.redirectState(), { activeTab: 'BenefitPlanProjectsTab' });
+  assert.deepEqual(page.clearedDrafts, []);
+});
+
+test('cancel clears only the current Training programme draft', async () => {
+  const page = pageHarness();
+  page.render(); page.run();
+  await new Promise(setImmediate);
+  page.render().find((node) => node.type === 'Form').props.back();
+  assert.deepEqual(page.clearedDrafts, ['plan']);
+  assert.equal(page.redirect(), 'back');
 });
 
 test('failed WORK creation uses a standard alert without redirecting', async () => {

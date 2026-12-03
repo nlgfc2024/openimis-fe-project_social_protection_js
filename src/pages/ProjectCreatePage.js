@@ -25,6 +25,7 @@ import {
 } from '../actions';
 import ProjectHeadPanel from '../components/ProjectHeadPanel';
 import { isSessionDateOrderValid, isTrainingNameValid, isProjectRequiredFieldsMissing } from '../util/trainingSetup';
+import { clearTrainingModuleDraft } from '../util/trainingModuleDraft';
 import ProjectTabPanel from '../components/ProjectTabPanel';
 import {
   parseTrainingFormConfig, applyTrainingFormDefaults, trainingCreationFieldsMissing,
@@ -184,7 +185,10 @@ function ProjectCreatePage({
     projectNameValidationClear,
   ]);
 
-  const back = () => history.goBack();
+  const back = () => {
+    if (editedProject.projectType === 'TRAINING') clearTrainingModuleDraft(benefitPlanId);
+    history.goBack();
+  };
 
   const isMandatoryFieldsEmpty = () => editedProject.projectType === 'TRAINING'
     ? trainingCreationFieldsMissing(editedProject, trainingFormConfig) : isProjectRequiredFieldsMissing(editedProject);
@@ -246,6 +250,7 @@ function ProjectCreatePage({
         throw new Error(errors.map((error) => error.detail || error.message).filter(Boolean).join('; ')
           || formatMessage(intl, 'projectSocialProtection', 'project.save.unconfirmed'));
       }
+      if (editedProject.projectType === 'TRAINING') clearTrainingModuleDraft(benefitPlanId);
       coreAlert(
         formatMessage(intl, 'projectSocialProtection', 'project.create.success.title'),
         formatMessage(intl, 'projectSocialProtection', 'project.create.success.message'),

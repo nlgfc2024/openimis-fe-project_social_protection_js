@@ -78,11 +78,12 @@ test('create form queries the backend deployment type', () => {
   assert.equal(actions.fetchProjectDeploymentType(), 'query { projectDeploymentType }');
 });
 
-test('Training create and update omit module IDs and work fields', () => {
+test('Training create and update send selected module IDs and omit work fields', () => {
   for (const action of [actions.createProject, actions.updateProject]) {
     const payload = action({ id: 'training', projectType: 'TRAINING', name: 'Training',
       trainingModules: [{ id: 'second' }, { id: 'first' }], workingDays: 10, activity: { id: 'legacy' } });
-    assert.doesNotMatch(payload, /moduleIds:|workingDays:|activityId:/);
+    assert.match(payload, /moduleIds: \[/);
+    assert.doesNotMatch(payload, /workingDays:|activityId:/);
   }
 });
 
@@ -109,7 +110,10 @@ test('route and snapshot UUIDs bypass the Relay-only decoder', () => {
   const id = '01a1e45f-92eb-7cbd-a645-e5987d331147';
   assert.equal(decodeTrainingReferenceId(id, () => { throw new Error('Raw UUID must not be decoded'); }), id);
   assert.equal(decodeTrainingReferenceId('encoded', () => id), id);
-  assert.doesNotMatch(actions.updateProject({ projectType: 'TRAINING', trainingModules: [{ id }] }), /moduleIds:/);
+  assert.match(actions.updateProject({ projectType: 'TRAINING', trainingModules: [{ id }] }),
+    new RegExp(`moduleIds: \\["${id}"\\]`));
+  assert.doesNotMatch(actions.updateProject({ projectType: 'TRAINING', trainingModules: [{ id }],
+    trainingModulesLocked: true }), /moduleIds:/);
 });
 
 test('empty optional Training target is omitted from creation without inline null literals', () => {
