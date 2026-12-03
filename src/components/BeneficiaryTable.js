@@ -355,6 +355,8 @@ function BeneficiaryTable({
   onTimeEntryChange,
   attendanceMode = false,
   workLogEditMode = false,
+  isSelectionDisabled,
+  selectionDisabledTitle,
 }) {
   const nameDoBFieldPrefix = isGroup ? 'group.head' : 'individual';
   const locationFieldPrefix = isGroup ? 'group' : 'individual';
@@ -645,9 +647,11 @@ function BeneficiaryTable({
         isLoading={fetchingBeneficiaries}
         options={{
           selection: isSelectable,
-          selectionProps: {
+          selectionProps: (rowData) => ({
             color: 'primary',
-          },
+            disabled: Boolean(isSelectionDisabled?.(rowData)),
+            title: isSelectionDisabled?.(rowData) ? selectionDisabledTitle?.(rowData) : undefined,
+          }),
           search: true,
           filtering: !attendanceMode,
           paging: true,
@@ -661,18 +665,22 @@ function BeneficiaryTable({
             backgroundColor: attendanceMode ? theme.palette.primary.main : undefined,
             whiteSpace: 'nowrap',
           },
-          cellStyle: {
+          cellStyle: (value, rowData) => ({
             padding: cellPadding,
             fontWeight: 400,
-            color: theme.palette.primary.main,
+            color: isSelectionDisabled?.(rowData)
+              ? theme.palette.text.disabled
+              : theme.palette.primary.main,
             whiteSpace: 'nowrap',
-          },
+          }),
           filterCellStyle: {
             padding: cellPadding,
             color: theme.palette.primary.main,
           },
           rowStyle: (rowData, index) => ({
             height: attendanceMode ? '40px' : '42px',
+            color: isSelectionDisabled?.(rowData) ? theme.palette.text.disabled : undefined,
+            opacity: isSelectionDisabled?.(rowData) ? 0.55 : undefined,
             backgroundColor: attendanceMode && index % 2 === 1
               ? theme.palette.action.hover
               : undefined,
