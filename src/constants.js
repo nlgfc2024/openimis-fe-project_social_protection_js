@@ -28,6 +28,12 @@ export const RIGHT_PROJECT_CREATE = 209002;
 export const RIGHT_PROJECT_UPDATE = 209003;
 export const RIGHT_PROJECT_DELETE = 209004;
 
+// Activity rights also govern Training module catalogue administration.
+export const RIGHT_ACTIVITY_SEARCH = 208001;
+export const RIGHT_ACTIVITY_CREATE = 208002;
+export const RIGHT_ACTIVITY_UPDATE = 208003;
+export const RIGHT_ACTIVITY_DELETE = 208004;
+
 // Benefit plan rights are still needed by ProjectPage (project lives under a
 // benefit plan / "Phase"); resolved against social_protection's numbering.
 export const RIGHT_BENEFIT_PLAN_SEARCH = 160001;
@@ -51,6 +57,15 @@ export const BENEFIT_PLAN_TYPE = {
 export const BENEFIT_PLAN_TABS_LABEL_CONTRIBUTION_KEY = 'benefitPlan.TabPanel.label';
 export const BENEFIT_PLAN_TABS_PANEL_CONTRIBUTION_KEY = 'benefitPlan.TabPanel.panel';
 export const BENEFIT_PLAN_PROJECTS_TAB_VALUE = 'BenefitPlanProjectsTab';
+
+// The beneficiary page's tab point is owned by social_protection; the training
+// frontend contributes the Business appraisal and Utilisation assessment tabs to it.
+export const BUSINESS_APPRAISAL_TAB_VALUE = 'businessAppraisalTab';
+export const UTILISATION_ASSESSMENT_TAB_VALUE = 'utilisationAssessmentTab';
+// Rights defined by the attendance-grant backend module.
+export const RIGHT_PLANS_AND_GRANTS = 210001;
+export const RIGHT_UTILIZATION_ASSESSMENT = 210002;
+export const RIGHT_PLAN_APPROVAL = 210003;
 
 export const PROJECT_TABS_LABEL_CONTRIBUTION_KEY = 'project.TabPanel.label';
 export const PROJECT_TABS_PANEL_CONTRIBUTION_KEY = 'project.TabPanel.panel';

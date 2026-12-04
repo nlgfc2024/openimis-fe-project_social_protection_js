@@ -3,16 +3,18 @@
 import React from 'react';
 import { ProjectBoundaryTabLabel, ProjectBoundaryTabPanel } from './components/ProjectBoundaryTab';
 import WorkIcon from '@material-ui/icons/Work';
-import { FormattedMessage } from '@openimis/fe-core';
+import { FormattedMessage, useModulesManager } from '@openimis/fe-core';
 import flatten from 'flat';
 import messages_en from './translations/en.json';
 import reducer from './reducer';
 import ProjectPage from './pages/ProjectPage';
 import ProjectCreatePage from './pages/ProjectCreatePage';
 import ProjectsPage from './pages/ProjectsPage';
+import TrainingModulesPage from './pages/TrainingModulesPage';
 import ProjectHistorySearcher from './components/ProjectHistorySearcher';
 import BenefitPlanProjectsSearcher from './components/BenefitPlanProjectsSearcher';
 import ProjectPicker from './pickers/ProjectPicker';
+import HotspotPicker from './pickers/HotspotPicker';
 import {
   BenefitPlanProjectsTabLabel,
   BenefitPlanProjectsTabPanel,
@@ -26,7 +28,12 @@ import {
   ProjectChangelogTabPanel,
 } from './components/ProjectChangelogTab';
 import projectBeneficiariesMiddleware from './middlewares';
-import { RIGHT_PROJECT_SEARCH } from './constants';
+import { BusinessAppraisalTabLabel, BusinessAppraisalTabPanel } from './components/BusinessAppraisalTab';
+import { UtilisationAssessmentTabLabel, UtilisationAssessmentTabPanel } from './components/UtilisationAssessmentTab';
+import { PlanApprovalConfirmationPanel, PlanApprovalTaskPreview } from './components/PlanApprovalTask';
+import { PLAN_APPROVAL_TASK_SOURCE } from './util/beneficiaryGrant';
+import { RIGHT_PROJECT_SEARCH, RIGHT_ACTIVITY_SEARCH } from './constants';
+import { deploymentMenuGate } from './util/projectDeployment';
 
 // Kept identical to social_protection's route roots so the project route stays
 // nested under a benefit plan ("Phase") page.
@@ -39,6 +46,7 @@ const DEFAULT_CONFIG = {
   translations: [{ key: 'en', messages: flatten(messages_en) }],
   reducers: [{ key: 'projectSocialProtection', reducer }],
   'core.Router': [
+    { path: 'trainingModules', component: TrainingModulesPage },
     {
       path: ROUTE_PROJECTS,
       component: ProjectsPage,
@@ -59,12 +67,20 @@ const DEFAULT_CONFIG = {
     { key: 'projectSocialProtection.ProjectHistorySearcher', ref: ProjectHistorySearcher },
     { key: 'projectSocialProtection.BenefitPlanProjectsSearcher', ref: BenefitPlanProjectsSearcher },
     { key: 'projectSocialProtection.ProjectPicker', ref: ProjectPicker },
+    { key: 'projectSocialProtection.HotspotPicker', ref: HotspotPicker },
     // Legacy key: fe-payroll's payroll FilterDialog resolves the project filter through
     // `socialProtection.ProjectPicker`, which social_protection registered until the project
     // domain was extracted into this module. Registering it here keeps that filter working
     // without forking fe-payroll. Remove once fe-payroll consumes the namespaced key above.
     { key: 'socialProtection.ProjectPicker', ref: ProjectPicker },
   ],
+  'admin.MainMenu': [{
+    text: <FormattedMessage module="projectSocialProtection" id="trainingModules.title" />,
+    icon: <WorkIcon />,
+    route: '/trainingModules',
+    filter: (rights) => rights.includes(RIGHT_ACTIVITY_SEARCH),
+    id: 'projectSocialProtection.trainingModules',
+  }],
   'socialProtection.MainMenu': [
     {
       text: (
@@ -85,6 +101,22 @@ const DEFAULT_CONFIG = {
   'benefitPlan.TabPanel.panel': [
     BenefitPlanProjectsTabPanel,
   ],
+  'benefitPackage.TabPanel.label': [
+    BusinessAppraisalTabLabel,
+    UtilisationAssessmentTabLabel,
+  ],
+  'benefitPackage.TabPanel.panel': [
+    BusinessAppraisalTabPanel,
+    UtilisationAssessmentTabPanel,
+  ],
+  'tasksManagement.tasks': [{
+    text: <FormattedMessage module="projectSocialProtection" id="beneficiaryGrant.task.title" />,
+    tableHeaders: [],
+    itemFormatters: [],
+    taskSource: [PLAN_APPROVAL_TASK_SOURCE],
+    previewComponent: PlanApprovalTaskPreview,
+    confirmationPanel: PlanApprovalConfirmationPanel,
+  }],
   'project.TabPanel.label': [
     ProjectBeneficiariesTabLabel,
     ProjectChangelogTabLabel,
@@ -98,4 +130,20 @@ const DEFAULT_CONFIG = {
   middlewares: [projectBeneficiariesMiddleware],
 };
 
-export const ProjectSocialProtectionModule = (cfg) => ({ ...DEFAULT_CONFIG, ...cfg });
+export const ProjectSocialProtectionModule = (cfg) => {
+  const config = { ...DEFAULT_CONFIG, ...cfg };
+  const gate = deploymentMenuGate();
+  function DeploymentBoot() {
+    gate.initialize(useModulesManager());
+    return null;
+  }
+  return {
+    ...config,
+    'core.Boot': [DeploymentBoot, ...(config['core.Boot'] || [])],
+    'admin.MainMenu': (config['admin.MainMenu'] || []).map((entry) => (
+      entry.id === 'projectSocialProtection.trainingModules'
+        ? { ...entry, filter: (rights) => gate.enabled() && (!entry.filter || entry.filter(rights)) }
+        : entry
+    )),
+  };
+};

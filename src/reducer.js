@@ -225,15 +225,27 @@ function reducer(
           jsonExt: typeof beneficiary.jsonExt === 'string' ? JSON.parse(beneficiary.jsonExt) : beneficiary.jsonExt,
           id: beneficiary.id ? decodeId(beneficiary.id) : null,
           projectTimeEntriesDict,
+          moduleCompletion: enrollment.moduleCompletion || [],
         };
+      });
+      const projectBeneficiaries = (action.meta?.isBatch
+        ? [...state.projectBeneficiaries, ...parsedBeneficiaries]
+        : parsedBeneficiaries
+      ).sort((left, right) => {
+        const firstNameOrder = (left.individual?.firstName || '').localeCompare(
+          right.individual?.firstName || '', undefined, { sensitivity: 'base' },
+        );
+        if (firstNameOrder !== 0) return firstNameOrder;
+
+        return (left.individual?.lastName || '').localeCompare(
+          right.individual?.lastName || '', undefined, { sensitivity: 'base' },
+        );
       });
       return {
         ...state,
         fetchingProjectBeneficiaries: false,
         fetchedProjectBeneficiaries: true,
-        projectBeneficiaries: action.meta?.isBatch
-          ? [...state.projectBeneficiaries, ...parsedBeneficiaries]
-          : parsedBeneficiaries,
+        projectBeneficiaries,
         projectBeneficiariesPageInfo: pageInfo(action.payload.data.beneficiaryProjectEnrollment),
         projectBeneficiariesTotalCount: action.payload.data.beneficiaryProjectEnrollment
           ? action.payload.data.beneficiaryProjectEnrollment.totalCount
@@ -276,6 +288,7 @@ function reducer(
               : groupBeneficiary.jsonExt,
             id: groupBeneficiary.id ? decodeId(groupBeneficiary.id) : null,
             projectTimeEntriesDict,
+            moduleCompletion: enrollment.moduleCompletion || [],
           });
           if (response?.group?.id) {
             response.group = ({
@@ -364,7 +377,10 @@ function reducer(
     case REQUEST(ACTION_TYPE.MUTATION):
       return dispatchMutationReq(state, action);
     case ERROR(ACTION_TYPE.MUTATION):
-      return dispatchMutationErr(state, action);
+      return {
+        ...dispatchMutationErr(state, action),
+        submittingMutation: false,
+      };
     case SUCCESS(ACTION_TYPE.CREATE_PROJECT):
       return dispatchMutationResp(state, 'createProject', action);
     case SUCCESS(ACTION_TYPE.UPDATE_PROJECT):
