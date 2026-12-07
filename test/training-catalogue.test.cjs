@@ -32,11 +32,10 @@ test('topic reorder preserves original data, IDs and bounds', () => {
   assert.equal(helpers.moveTopic(module.topics, 1, 1), module.topics);
 });
 
-test('module validation requires name, programmes, topics and unique topic codes', () => {
+test('module validation requires name, programmes, topics with names', () => {
   assert.equal(helpers.validTrainingModule(moduleData()), true);
   for (const changes of [{ name: '  ' }, { name: 'X'.repeat(256) }, { programmes: [] }, { topics: [] },
-    { topics: [{ code: 'E01', name: '' }] },
-    { topics: [{ code: 'E01', name: 'One' }, { code: ' E01 ', name: 'Two' }] }]) {
+    { topics: [{ name: '' }] }]) {
     assert.equal(helpers.validTrainingModule({ ...moduleData(), ...changes }), false);
   }
 });
@@ -47,9 +46,9 @@ test('mutation payload sends complete ordered topics and decoded programme IDs',
   module.topics = [...helpers.moveTopic(module.topics, 1, -1), { key: 'local', code: ' E03 ', name: ' Marketing ' }];
   assert.deepEqual(helpers.trainingModuleInput(module, () => 'raw-plan-uuid'), {
     name: 'Entrepreneurship', programmeIds: ['raw-plan-uuid'], topics: [
-      { id: 'topic-2', code: 'E02', name: 'Planning' },
-      { id: 'topic-1', code: 'E01', name: 'Business idea' },
-      { code: 'E03', name: 'Marketing' },
+      { id: 'topic-2', name: 'Planning' },
+      { id: 'topic-1', name: 'Business idea' },
+      { name: 'Marketing' },
     ],
   });
 });
@@ -113,7 +112,7 @@ test('programme filter configures the existing Filter and decodes programme IDs'
 
 test('topic editor supports add and reorder and hides editing controls when read-only', () => {
   const material = Object.fromEntries(['Button', 'Grid', 'IconButton', 'Table', 'TableBody', 'TableCell',
-    'TableHead', 'TableRow', 'Tooltip'].map((name) => [name, name]));
+    'TableHead', 'TableRow', 'TextField', 'Tooltip'].map((name) => [name, name]));
   const dependencies = { '@material-ui/core/styles': { useTheme: () => ({ spacing: (value) => value * 8 }), makeStyles: () => () => ({}) }, react: React, '@openimis/fe-core': core, '@material-ui/core': material,
     '../constants': constants, '../util/trainingCatalogue': helpers };
   for (const icon of ['ArrowUpward', 'ArrowDownward', 'Delete']) dependencies[`@material-ui/icons/${icon}`] = () => null;
@@ -123,6 +122,13 @@ test('topic editor supports add and reorder and hides editing controls when read
   let changed;
   const props = { edited: moduleData(), onEditedChanged: (value) => { changed = value; } };
   const elements = nodes(Head(props));
+  assert.equal(elements.some((node) => node.props.children === 'trainingModules.topicCode'), false);
+  const editing = nodes(Head({ ...props, edited: { ...props.edited, uuid: 'saved-module' } }));
+  assert.equal(editing.find((node) => node.props.children === 'E01').type, 'TableCell');
+  const nameField = elements.find((node) => node.type === 'TextField');
+  assert.equal(nameField.props.placeholder, 'trainingModules.topicNamePlaceholder');
+  nameField.props.onChange({ target: { value: 'Updated topic' } });
+  assert.equal(changed.topics[0].name, 'Updated topic');
   elements.find((node) => node.type === 'Button').props.onClick();
   assert.equal(changed.topics.length, 3);
   const upButtons = elements.filter((node) => node.type === 'IconButton' && node.props['aria-label'] === 'trainingModules.moveUp');
@@ -134,7 +140,7 @@ test('topic editor supports add and reorder and hides editing controls when read
   assert.ok(readonly.filter((node) => node.type === 'TextInput').every((node) => node.props.readOnly));
 });
 
-test('shared Form save receives no Promise and a failed save remains editable for retry', async () => {
+test('dialog save remains available for retry after a failed save', async () => {
   const states = [];
   let cursor = 0;
   let fail = true;
@@ -162,7 +168,7 @@ test('shared Form save receives no Promise and a failed save remains editable fo
     '@material-ui/icons/Add': () => null, '@material-ui/icons/Edit': () => null, '@material-ui/icons/Delete': () => null,
     '@openimis/fe-core': { ...core, Form: 'Form', Searcher: 'Searcher' },
     '../constants': constants, '../components/TrainingModulesFilter': () => null,
-    '../components/TrainingModuleHeadPanel': () => null,
+    '../components/TrainingModuleHeadPanel': 'TrainingModuleHeadPanel',
     '../trainingCatalogueActions': { saveTrainingModule: () => ({ type: 'save' }) },
     '@material-ui/core/styles': { useTheme: () => ({ spacing: (value) => value * 8 }), makeStyles: () => () => ({}) },
     '../util/trainingCatalogue': helpers,
@@ -172,21 +178,20 @@ test('shared Form save receives no Promise and a failed save remains editable fo
     : [node, ...React.Children.toArray(node.props?.children).flatMap(nodes)];
   const render = () => { cursor = 0; return nodes(Page()); };
   render().find((node) => node.type === 'Searcher').props.searcherActions[0].onClick();
-  render().find((node) => node.type === 'Form').props.onEditedChanged(moduleData());
-  let form = render().find((node) => node.type === 'Form');
-  assert.equal(form.props.canSave(), true);
-  assert.equal(form.props.save(), undefined);
-  await new Promise(setImmediate);
-  let elements = render();
-  form = elements.find((node) => node.type === 'Form');
-  assert.ok(form);
-  assert.equal(form.props.update, 1);
-  assert.equal(form.props.canSave(), true);
+  render().find((node) => node.type === 'TrainingModuleHeadPanel').props.onEditedChanged(moduleData());
+  const saveButton = () => React.Children.toArray(
+    render().find((node) => node.type === 'DialogActions').props.children,
+  ).at(-1);
+  assert.equal(saveButton().props.disabled, false);
+  await saveButton().props.onClick();
+  const elements = render();
+  assert.equal(elements.find((node) => node.type === 'TrainingModuleHeadPanel').props.readOnly, false);
   assert.ok(elements.some((node) => node.type === 'Typography' && node.props.children === 'Duplicate topic code'));
   fail = false;
-  assert.equal(form.props.save(), undefined);
-  await new Promise(setImmediate);
-  assert.equal(render().some((node) => node.type === 'Form'), false);
+  assert.equal(saveButton().props.children, 'trainingModules.save');
+  assert.equal(saveButton().props.disabled, false);
+  await saveButton().props.onClick();
+  assert.equal(render().some((node) => node.type === 'TrainingModuleHeadPanel'), false);
   assert.equal(saves, 2);
   deployment = 'WORK';
   assert.deepEqual(render(), []);
