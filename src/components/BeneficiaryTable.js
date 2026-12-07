@@ -29,6 +29,8 @@ import {
   locationFormatter,
 } from '../util/searcher-utils';
 import { beneficiaryIdentifiers } from '../util/beneficiary-identifiers';
+import { trainingTopicColumnLabel } from '../util/trainingSetup';
+import { trainingCompletionColumns } from '../util/trainingAttendance';
 import {
   MODULE_NAME,
   DEFAULT_PAGE_SIZE,
@@ -157,12 +159,30 @@ const styles = (theme) => ({
   },
 });
 
-const getDynamicColumns = (translateFn, customFilters = []) => {
+const getKycAccountNumberColumn = (translateFn, isGroup) => ({
+  title: translateFn('projectBeneficiaries.accountNumber'),
+  field: 'kycAccountNumber',
+  editable: 'never',
+  filtering: false,
+  sorting: false,
+  render: (rowData) => beneficiaryIdentifiers(rowData, isGroup).paymentAccount,
+});
+
+const getKycNationalIdColumn = (translateFn, isGroup) => ({
+  title: translateFn('projectBeneficiaries.nationalId'),
+  field: 'kycNationalId',
+  editable: 'never',
+  filtering: false,
+  sorting: false,
+  render: (rowData) => beneficiaryIdentifiers(rowData, isGroup).nationalId,
+});
+
+const getDynamicColumns = (translateFn, isGroup, customFilters = []) => {
   if (!customFilters || !customFilters.length) return [];
 
   return customFilters
     .filter(({ field }) => !isHiddenDynamicField(field))
-    .map((filter) => {
+    .flatMap((filter) => {
       const { field, type } = filter;
       let renderFn = (rowData) => {
         const value = rowData.jsonExt?.[field];
@@ -226,7 +246,7 @@ const getDynamicColumns = (translateFn, customFilters = []) => {
           break;
       }
 
-      return {
+      const column = {
         title: _.startCase(field),
         field: `jsonExt.${field}`,
         type,
@@ -236,6 +256,7 @@ const getDynamicColumns = (translateFn, customFilters = []) => {
         align: 'left',
         editable: 'never',
       };
+      return [column];
     });
 };
 
@@ -287,14 +308,18 @@ const getWorkDayColumns = (
   maxColumns = DEFAULT_MAX_WORKING_DAYS,
   attendanceMode = false,
   theme,
+  projectType,
+  trainingTopics,
 ) => {
   if (!workingDays) return [];
-  const cappedDays = Math.min(workingDays, maxColumns);
+  const cappedDays = projectType === 'TRAINING' ? workingDays : Math.min(workingDays, maxColumns);
   return Array.from({ length: cappedDays }, (_, i) => {
     const dayNumber = i + 1;
     const dayKey = `day${dayNumber}`;
     return {
-      title: attendanceMode ? String(dayNumber) : `${translateFn('project.day')} ${dayNumber}`,
+      title: projectType === 'TRAINING' ? trainingTopicColumnLabel(trainingTopics, dayNumber)
+        : attendanceMode ? String(dayNumber) : `${translateFn('project.day')} ${dayNumber}`,
+      tooltip: projectType === 'TRAINING' ? trainingTopics?.find((topic) => Number(topic.sequence) === dayNumber)?.name : undefined,
       field: `projectTimeEntriesDict.${dayKey}.percentComplete`,
       dayKey,
       presentLabel: translateFn('projectBeneficiaries.present'),
@@ -350,6 +375,8 @@ function BeneficiaryTable({
   appliedFilters,
   appliedPageSize,
   workingDays,
+  projectType,
+  trainingTopics,
   tableRef,
   classes,
   onTimeEntryChange,
@@ -358,7 +385,10 @@ function BeneficiaryTable({
   isSelectionDisabled,
   selectionDisabledTitle,
 }) {
-  const nameDoBFieldPrefix = isGroup ? 'group.head' : 'individual';
+  // Group rows display the verified primary recipient, falling back to the
+  // household head when there is none. Use the primary-recipient path for
+  // remote filters as well; the backend annotation applies that same fallback.
+  const nameDoBFieldPrefix = isGroup ? 'group.primaryRecipient' : 'individual';
   const locationFieldPrefix = isGroup ? 'group' : 'individual';
 
   const translate = useCallback((key) => formatMessage(intl, MODULE_NAME, key), [intl, MODULE_NAME]);
@@ -374,8 +404,8 @@ function BeneficiaryTable({
   const maxWorkingDays = modulesManager.getConf('fe-project_social_protection', 'maxWorkingDays', DEFAULT_MAX_WORKING_DAYS);
 
   const dynamicColumns = React.useMemo(() => (
-    getDynamicColumns(translateRef.current, jsonExtFilters)
-  ), [jsonExtFilters]);
+    getDynamicColumns(translateRef.current, isGroup, jsonExtFilters)
+  ), [isGroup, jsonExtFilters]);
 
   // Project attendance rows are fetched in batches and may arrive in the
   // database's default order. Keep the displayed individual list predictable
@@ -501,6 +531,10 @@ function BeneficiaryTable({
         defaultSort: 'asc',
       },
     ] : [];
+    const groupKycColumns = isGroup ? [
+      ...(!attendanceMode ? [getKycNationalIdColumn(translateRef.current, true)] : []),
+      getKycAccountNumberColumn(translateRef.current, true),
+    ] : [];
     const workDayColumns = getWorkDayColumns(
       translateRef.current,
       onTimeEntryChange,
@@ -508,6 +542,8 @@ function BeneficiaryTable({
       maxWorkingDays,
       attendanceMode,
       theme,
+      projectType,
+      trainingTopics,
     );
     const allColumns = [
       ...additionalColumns,
@@ -516,13 +552,19 @@ function BeneficiaryTable({
         field: `${nameDoBFieldPrefix}.firstName`,
         editable: 'never',
         ...(!isGroup && { defaultSort: 'asc' }),
-        ...(isGroup && { orderField: 'head_first_name' }),
+        ...(isGroup && {
+          orderField: 'primary_recipient_first_name',
+          render: (rowData) => (rowData.group?.primaryRecipient || rowData.group?.head)?.firstName || '',
+        }),
       },
       {
         title: translateRef.current('socialProtection.beneficiary.lastName'),
         field: `${nameDoBFieldPrefix}.lastName`,
         editable: 'never',
-        ...(isGroup && { orderField: 'head_last_name' }),
+        ...(isGroup && {
+          orderField: 'primary_recipient_last_name',
+          render: (rowData) => (rowData.group?.primaryRecipient || rowData.group?.head)?.lastName || '',
+        }),
       },
       ...(attendanceMode ? [{
         title: translateRef.current('projectBeneficiaries.nationalId'),
@@ -538,7 +580,11 @@ function BeneficiaryTable({
         title: translateRef.current('socialProtection.beneficiary.dob'),
         field: `${nameDoBFieldPrefix}.dob`,
         editable: 'never',
-        ...(isGroup && { orderField: 'head_dob' }),
+        ...(isGroup && {
+          type: 'date',
+          orderField: 'primary_recipient_dob',
+          render: (rowData) => (rowData.group?.primaryRecipient || rowData.group?.head)?.dob || '',
+        }),
       },
       ...Array.from({ length: LOC_LEVELS }, (_, i) => {
         // Build the orderField path for remote sorting: level 3 (village) = location__name,
@@ -565,7 +611,9 @@ function BeneficiaryTable({
         };
       }),
       ...dynamicColumns,
+      ...groupKycColumns,
       ...(!attendanceMode || !workLogEditMode ? workDayColumns : []),
+      ...(projectType === 'TRAINING' ? trainingCompletionColumns(trainingTopics, workLogEditMode) : []),
     ];
 
     return allColumns.map((c) => ({
@@ -581,7 +629,7 @@ function BeneficiaryTable({
     }));
   }, [
     isGroup, nameDoBFieldPrefix, locationFieldPrefix,
-    dynamicColumns, workingDays, onTimeEntryChange, maxWorkingDays, attendanceMode, workLogEditMode, theme,
+    dynamicColumns, workingDays, projectType, trainingTopics, onTimeEntryChange, maxWorkingDays, attendanceMode, workLogEditMode, theme,
   ]);
 
   const fixedLeftColumnCount = useMemo(() => {
@@ -679,8 +727,6 @@ function BeneficiaryTable({
           },
           rowStyle: (rowData, index) => ({
             height: attendanceMode ? '40px' : '42px',
-            color: isSelectionDisabled?.(rowData) ? theme.palette.text.disabled : undefined,
-            opacity: isSelectionDisabled?.(rowData) ? 0.55 : undefined,
             backgroundColor: attendanceMode && index % 2 === 1
               ? theme.palette.action.hover
               : undefined,

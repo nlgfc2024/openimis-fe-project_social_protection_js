@@ -7,6 +7,7 @@ import {
   formatMessageWithValues,
   useModulesManager,
   coreAlert,
+  waitForMutation,
 } from '@openimis/fe-core';
 import { connect, useDispatch } from 'react-redux';
 import { bindActionCreators } from 'redux';
@@ -14,6 +15,7 @@ import {
   Button,
   Typography,
 } from '@material-ui/core';
+import { useTheme } from '@material-ui/core/styles';
 import AddIcon from '@material-ui/icons/Add';
 import DownloadIcon from '@material-ui/icons/CloudDownload';
 import {
@@ -32,6 +34,7 @@ import {
   bulkUpdateGroupBeneficiaryTimeEntries,
 } from '../actions';
 import { downloadLogSheetPdf } from '../util/log-sheet-export';
+import { hasAttendanceChanges } from '../util/trainingAttendance';
 
 function BaseProjectBeneficiaryTable({
   project,
@@ -43,8 +46,11 @@ function BaseProjectBeneficiaryTable({
   beneficiaries,
   beneficiariesTotalCount,
   submittingMutation,
+  mutation,
   coreAlert: showAlert,
+  waitForMutation: waitForMutationStatus,
 }) {
+  const theme = useTheme();
   const orderBy = isGroup ? 'orderBy: ["group__code"]' : 'orderBy: ["individual__first_name", "individual__last_name"]';
   const actionType = isGroup
     ? ACTION_TYPE.SEARCH_PROJECT_GROUP_BENEFICIARIES
@@ -59,7 +65,9 @@ function BaseProjectBeneficiaryTable({
   );
   const materialTableRef = useRef();
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
+  const [attendanceSaving, setAttendanceSaving] = useState(false);
   const [pendingChanges, setPendingChanges] = useState({});
+  const [clientMutationId, setClientMutationId] = useState(null);
   const pendingChangesRef = useRef({});
   const attendanceSnapshotRef = useRef({});
 
@@ -82,6 +90,8 @@ function BaseProjectBeneficiaryTable({
           },
         },
       };
+      newData.attendanceDirty = hasAttendanceChanges(newData.projectTimeEntriesDict,
+        attendanceSnapshotRef.current[enrollmentId] || {});
 
       const nextChanges = {
         ...prev,
@@ -120,52 +130,68 @@ function BaseProjectBeneficiaryTable({
     triggerFetch();
   }, [project?.id]);
 
-  // Refetch after a time-entry save so the grid reflects the persisted values
-  // (the store still holds pre-mutation rows until this fires).
+  // Record a completed time-entry mutation, then check its mutation-log status
+  // before claiming success or refreshing the grid.
   const prevSubmittingRef = useRef();
   useEffect(() => {
     if (prevSubmittingRef.current && !submittingMutation) {
-      triggerFetch();
+      const isTimeEntryMutation = [
+        ACTION_TYPE.BULK_UPDATE_BENEFICIARY_TIME_ENTRIES,
+        ACTION_TYPE.BULK_UPDATE_GROUP_BENEFICIARY_TIME_ENTRIES,
+      ].includes(mutation?.actionType);
+
+      if (isTimeEntryMutation) {
+        if (mutation?.id && mutation?.clientMutationId) {
+          setClientMutationId(mutation.clientMutationId);
+        }
+      }
     }
     prevSubmittingRef.current = submittingMutation;
-  }, [submittingMutation]);
+  }, [submittingMutation, mutation]);
 
-  const assignButtonComponentFn = () => (
-    <Button
-      startIcon={<AddIcon />}
-      variant="contained"
-      color="primary"
-      size="small"
-    >
-      <Typography variant="body2">{formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.enroll')}</Typography>
-    </Button>
-  );
+  useEffect(() => {
+    if (!clientMutationId) return undefined;
 
-  const enterTimeComponentFn = () => {
-    const isEditing = materialTableRef.current?.dataManager?.bulkEditOpen;
+    let cancelled = false;
+    const confirmTimeEntrySave = async () => {
+      const result = await waitForMutationStatus(clientMutationId);
 
-    return (
-      <Button
-        variant="contained"
-        color="primary"
-        size="small"
-      >
-        <Typography variant="body2">
-          {isEditing
-            ? formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.saveTime')
-            : formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.enterTime')}
-        </Typography>
-      </Button>
-    );
-  };
+      if (cancelled) return;
+      setClientMutationId(null);
+      setAttendanceSaving(false);
+      if (result?.status === 2) {
+        const table = materialTableRef.current;
+        if (table?.dataManager) {
+          table.dataManager.changeBulkEditOpen(false);
+          table.setState({ ...table.dataManager.getRenderState() });
+        }
+        setBulkEditOpen(false);
+        pendingChangesRef.current = {};
+        attendanceSnapshotRef.current = {};
+        setPendingChanges({});
+        triggerFetch();
+        showAlert(
+          formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.timeEntry.success.title'),
+          formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.timeEntry.success.message'),
+        );
+      } else {
+        const messages = Array.isArray(result?.error)
+          ? result.error.map((error) => error.detail || error.message).filter(Boolean).join('; ') : '';
+        showAlert(formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.timeEntry.validation.title'),
+          messages || formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.timeEntry.validation.message'));
+      }
+    };
 
-  const downloadLogSheetComponentFn = () => (
-    <Button startIcon={<DownloadIcon />} variant="contained" color="primary" size="small">
-      <Typography variant="body2" noWrap>
-        {formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.downloadLogSheet')}
-      </Typography>
-    </Button>
-  );
+    confirmTimeEntrySave().catch(() => {
+      if (!cancelled) {
+        setAttendanceSaving(false);
+        setClientMutationId(null);
+        showAlert(formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.timeEntry.validation.title'),
+          formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.timeEntry.validation.message'));
+      }
+    });
+    return () => { cancelled = true; };
+  }, [clientMutationId, waitForMutationStatus, triggerFetch, showAlert, intl]);
 
   const handleDownloadLogSheet = () => {
     downloadLogSheetPdf({
@@ -181,7 +207,9 @@ function BaseProjectBeneficiaryTable({
     if (!scrollContainer) return;
 
     const headerCells = scrollContainer.querySelectorAll('thead th');
-    const targetHeader = Array.from(headerCells).find((th) => th.textContent.trim().startsWith('1'));
+    const firstTopic = [...(project.trainingTopics || [])].sort((a, b) => a.sequence - b.sequence)[0];
+    const firstLabel = project.projectType === 'TRAINING' ? firstTopic?.code || '1' : '1';
+    const targetHeader = Array.from(headerCells).find((th) => th.textContent.trim() === firstLabel);
 
     if (targetHeader) {
       const numFrozenCols = 4;
@@ -196,6 +224,7 @@ function BaseProjectBeneficiaryTable({
   }
 
   const handleToggleEdit = () => {
+    if (attendanceSaving) return;
     const materialTable = materialTableRef.current;
     if (!materialTable?.dataManager) return;
 
@@ -277,7 +306,11 @@ function BaseProjectBeneficiaryTable({
           ? bulkUpdateGroupBeneficiaryTimeEntries({ timeEntries }, mutationLabel)
           : bulkUpdateBeneficiaryTimeEntries({ timeEntries }, mutationLabel);
 
-        dispatch(action);
+        setAttendanceSaving(true);
+        Promise.resolve(dispatch(action)).then((response) => {
+          if (response?.error || response?.payload?.errors?.length) setAttendanceSaving(false);
+        }).catch(() => setAttendanceSaving(false));
+        return;
       }
 
       pendingChangesRef.current = {};
@@ -293,6 +326,7 @@ function BaseProjectBeneficiaryTable({
     setBulkEditOpen(newState);
 
     if (newState) {
+      (materialTable.dataManager.data || []).forEach((row) => { row.attendanceDirty = false; });
       // Preserve immutable values from the beginning of the edit session.
       // MaterialTable updates nested row fields in place, so comparing against
       // the Redux rows after editing can otherwise hide genuine changes.
@@ -312,18 +346,17 @@ function BaseProjectBeneficiaryTable({
     }
   };
 
-  const cancelEditButtonFn = () => (
-    <Button variant="outlined" color="default" size="small">
-      <Typography variant="body2">
-        {formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.cancelEdit')}
-      </Typography>
-    </Button>
-  );
-
   const handleCancelEdit = () => {
     const materialTable = materialTableRef.current;
     if (!materialTable?.dataManager) return;
 
+    (materialTable.dataManager.data || []).forEach((row) => {
+      const original = attendanceSnapshotRef.current[row.enrollmentId];
+      if (original) row.projectTimeEntriesDict = Object.fromEntries(
+        Object.entries(original).map(([key, entry]) => [key, { ...entry }]),
+      );
+      delete row.attendanceDirty;
+    });
     materialTable.dataManager.changeBulkEditOpen(false);
     materialTable.setState({
       ...materialTable.dataManager.getRenderState(),
@@ -334,52 +367,77 @@ function BaseProjectBeneficiaryTable({
     setPendingChanges({});
   };
 
-  function getTableActions() {
-    const materialTable = materialTableRef.current;
-    const tableActions = [{
-      icon: downloadLogSheetComponentFn,
-      isFreeAction: true,
-      onClick: handleDownloadLogSheet,
-    }];
-
-    if (!rights.includes(RIGHT_PROJECT_UPDATE)) return tableActions;
-
-    tableActions.push(
-      {
-        icon: assignButtonComponentFn,
-        isFreeAction: true,
-        onClick: () => setEnrollmentDialogOpen(true),
-      },
-      {
-        icon: enterTimeComponentFn,
-        isFreeAction: true,
-        onClick: handleToggleEdit,
-      },
-    );
-
-    if (materialTable?.dataManager?.bulkEditOpen) {
-      tableActions.push({
-        icon: cancelEditButtonFn,
-        isFreeAction: true,
-        onClick: handleCancelEdit,
-      });
-    }
-
-    return tableActions;
-  }
-
-  const actions = useMemo(getTableActions, [rights, bulkEditOpen, mergedBeneficiaries, project, isGroup]);
-
   return (
     !!project?.id && (
       <>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+            gap: theme.spacing(2),
+            padding: theme.spacing(1, 2),
+            overflowX: 'auto',
+            whiteSpace: 'nowrap',
+            backgroundColor: theme.paper?.body?.backgroundColor,
+          }}
+        >
+          <Button
+            startIcon={<DownloadIcon />}
+            variant="contained"
+            color="primary"
+            size="small"
+            onClick={handleDownloadLogSheet}
+          >
+            <Typography variant="body2" noWrap>
+              {formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.downloadLogSheet')}
+            </Typography>
+          </Button>
+          {rights.includes(RIGHT_PROJECT_UPDATE) && (
+            <>
+              <Button
+                startIcon={<AddIcon />}
+                variant="contained"
+                color="primary"
+                size="small"
+                onClick={() => setEnrollmentDialogOpen(true)}
+              >
+                <Typography variant="body2" noWrap>
+                  {formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.enroll')}
+                </Typography>
+              </Button>
+              <Button
+                variant="contained"
+                color="primary"
+                size="small"
+                onClick={handleToggleEdit}
+                disabled={attendanceSaving}
+              >
+                <Typography variant="body2" noWrap>
+                  {bulkEditOpen
+                    ? formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.saveTime')
+                    : formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.enterTime')}
+                </Typography>
+              </Button>
+              {bulkEditOpen && (
+                <Button variant="outlined" color="default" size="small" onClick={handleCancelEdit} disabled={attendanceSaving}>
+                  <Typography variant="body2" noWrap>
+                    {formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.cancelEdit')}
+                  </Typography>
+                </Button>
+              )}
+            </>
+          )}
+        </div>
         <BeneficiaryTable
           allRows={mergedBeneficiaries}
           fetchingBeneficiaries={fetchingBeneficiaries}
           tableTitle={tableTitle}
           isGroup={isGroup}
-          actions={actions}
+          actions={[]}
           workingDays={project.workingDays}
+          projectType={project.projectType}
+          trainingTopics={project.trainingTopics}
           tableRef={materialTableRef}
           onTimeEntryChange={handleTimeEntryChange}
           attendanceMode
@@ -403,12 +461,13 @@ function BaseProjectBeneficiaryTable({
 const mapStateToPropsIndividual = (state) => ({
   rights: state.core?.user?.i_user?.rights ?? [],
   submittingMutation: state.projectSocialProtection.submittingMutation,
+  mutation: state.projectSocialProtection.mutation,
   fetchingBeneficiaries: state.projectSocialProtection.fetchingProjectBeneficiaries,
   beneficiaries: state.projectSocialProtection.projectBeneficiaries,
   beneficiariesTotalCount: state.projectSocialProtection.projectBeneficiariesTotalCount,
 });
 
-const mapDispatchToProps = (dispatch) => bindActionCreators({ coreAlert }, dispatch);
+const mapDispatchToProps = (dispatch) => bindActionCreators({ coreAlert, waitForMutation }, dispatch);
 
 const ConnectedProjectBeneficiaryTable = connect(
   mapStateToPropsIndividual,
@@ -427,6 +486,7 @@ export const ProjectBeneficiaryTable = injectIntl((props) => (
 const mapStateToPropsGroup = (state) => ({
   rights: state.core?.user?.i_user?.rights ?? [],
   submittingMutation: state.projectSocialProtection.submittingMutation,
+  mutation: state.projectSocialProtection.mutation,
   fetchingBeneficiaries: state.projectSocialProtection.fetchingProjectGroupBeneficiaries,
   beneficiaries: state.projectSocialProtection.projectGroupBeneficiaries,
   beneficiariesTotalCount: state.projectSocialProtection.projectGroupBeneficiariesTotalCount,
