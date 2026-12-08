@@ -8,40 +8,35 @@ const PAGE = {
   width: 297, height: 210, left: 6, right: 6, top: 6, bottom: 8,
 };
 const TABLE_START_Y = 48;
-const DAY_COLUMN_MIN_WIDTH = 5;
+const DAY_COLUMN_MIN_WIDTH = 8;
+const TOPIC_COLUMN_MIN_WIDTH = 4.5;
+const TOPIC_KEY_START_Y = 55;
+const TABLE_FONT_SIZE = 9;
 
 const STATIC_COLUMNS = [
-  { key: 'number', translationKey: 'projectBeneficiaries.logSheetPdf.number', minWidth: 5, maxWidth: 5 },
+  { key: 'number', translationKey: 'projectBeneficiaries.logSheetPdf.number', minWidth: 7, maxWidth: 10 },
   {
     key: 'beneficiary',
     translationKey: 'projectBeneficiaries.logSheetPdf.beneficiary',
-    minWidth: 17,
-    maxWidth: 30,
+    minWidth: 24,
+    maxWidth: 40,
     wrap: true,
   },
-  { key: 'nationalId', translationKey: 'projectBeneficiaries.nationalId', minWidth: 10, maxWidth: 18, fitText: true },
+  { key: 'nationalId', translationKey: 'projectBeneficiaries.nationalId', minWidth: 16, maxWidth: 27, fitText: true },
   {
     key: 'sex',
     translationKey: 'projectBeneficiaries.logSheetPdf.sex',
-    minWidth: 5,
-    maxWidth: 5,
+    minWidth: 7,
+    maxWidth: 9,
     fitText: true,
   },
-  { key: 'ta', translationKey: 'location.locationType.1', minWidth: 10, maxWidth: 16, wrap: true },
-  { key: 'gvh', translationKey: 'location.locationType.2', minWidth: 13, maxWidth: 24, wrap: true },
-  { key: 'village', translationKey: 'location.locationType.3', minWidth: 12, maxWidth: 22, wrap: true },
-  {
-    key: 'phoneAccount',
-    translationKey: 'projectBeneficiaries.logSheetPdf.phoneAccount',
-    minWidth: 10,
-    maxWidth: 18,
-    fitText: true,
-  },
+  { key: 'gvh', translationKey: 'location.locationType.2', minWidth: 16, maxWidth: 29, wrap: true },
+  { key: 'village', translationKey: 'location.locationType.3', minWidth: 16, maxWidth: 28, wrap: true },
   {
     key: 'formNumber',
     translationKey: 'projectBeneficiaries.logSheetPdf.formNumber',
-    minWidth: 9,
-    maxWidth: 15,
+    minWidth: 13,
+    maxWidth: 22,
     fitText: true,
   },
 ];
@@ -77,19 +72,19 @@ const fitCellText = (doc, cell, value, columnWidth) => {
   if (!text) return;
   const padding = Number(cell.styles.cellPadding || 0) * 2;
   const availableWidth = Math.max(0, columnWidth - padding);
-  const currentSize = cell.styles.fontSize || 5.7;
+  const currentSize = cell.styles.fontSize || TABLE_FONT_SIZE;
   doc.setFontSize(currentSize);
   const textWidth = doc.getTextWidth(text);
   if (textWidth > availableWidth) {
     // Keep identifiers on one line; only reduce the text as far as is needed.
-    cell.styles.fontSize = Math.max(4.2, (currentSize * availableWidth) / textWidth);
+    cell.styles.fontSize = Math.max(6, (currentSize * availableWidth) / textWidth);
   }
 };
 
 const calculateColumnWidth = (doc, values, header, minWidth, maxWidth) => {
-  doc.setFontSize(5.7);
+  doc.setFontSize(TABLE_FONT_SIZE);
   const valueWidth = Math.max(0, ...values.map((value) => doc.getTextWidth(String(value || ''))));
-  doc.setFontSize(5.3);
+  doc.setFontSize(TABLE_FONT_SIZE);
   const headerWidth = doc.getTextWidth(header);
   const desiredWidth = Math.max(valueWidth, headerWidth) + 1.4;
   return Math.max(minWidth, Math.min(maxWidth, desiredWidth));
@@ -106,25 +101,24 @@ const drawPageHeader = (doc, translate, values) => {
   doc.setFontSize(6.5);
   doc.text(translate(`projectBeneficiaries.logSheetPdf.${training ? 'trainingSubtitle' : 'subtitle'}`), PAGE.width / 2, 19, { align: 'center' });
   doc.setFontSize(5.5);
+  addHeaderText(doc, translate('location.locationType.0'), values.location, 6, 27, 47);
+  addHeaderText(doc, translate('location.locationType.1'), values.constituency, 6, 37, 47);
   if (training) {
     const label = (key) => translate(`projectBeneficiaries.logSheetPdf.${key}`);
-    addHeaderText(doc, translate('location.locationType.0'), values.location, 6, 27, 47);
     addHeaderText(doc, label('trainingProgramme'), values.programme, 54, 27, 59);
-    addHeaderText(doc, label('trainingStatus'), values.status, 114, 27, 49);
-    addHeaderText(doc, label('trainingName'), values.projectName, 164, 27, 92);
+    addHeaderText(doc, label('trainingName'), values.projectName, 114, 27, 142);
     addHeaderText(doc, label('code'), values.code, 257, 27, 34);
-    addHeaderText(doc, label('trainingModules'), values.modules, 6, 37, 140);
+    addHeaderText(doc, label('trainingModules'), values.modules, 54, 37, 92);
     addHeaderText(doc, label('trainingDates'), values.dates, 150, 37, 141);
     return;
   }
-  addHeaderText(doc, translate('location.locationType.0'), values.location, 6, 27, 47);
   addHeaderText(doc, translate('projectBeneficiaries.logSheetPdf.microCatchment'), values.microCatchment, 54, 27, 59);
   addHeaderText(doc, translate('projectBeneficiaries.logSheetPdf.sector'), values.sector, 114, 27, 49);
   addHeaderText(doc, translate('projectBeneficiaries.logSheetPdf.projectName'), values.projectName, 164, 27, 92);
   addHeaderText(doc, translate('projectBeneficiaries.logSheetPdf.code'), values.code, 257, 27, 34);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(5.8);
-  addHeaderText(doc, translate('projectBeneficiaries.logSheetPdf.subActivity'), values.subActivity, 6, 37, 140);
+  addHeaderText(doc, translate('projectBeneficiaries.logSheetPdf.subActivity'), values.subActivity, 54, 37, 92);
   addHeaderText(doc, translate('projectBeneficiaries.logSheetPdf.unitOfMeasure'), values.unitOfMeasure, 150, 37, 141);
   doc.setFont('helvetica', 'normal');
 };
@@ -135,9 +129,10 @@ export const downloadLogSheetPdf = ({
   const training = project?.projectType === 'TRAINING';
   const topics = [...(project?.trainingTopics || [])].sort((a, b) => Number(a.sequence) - Number(b.sequence));
   const projectWorkingDays = Number(project?.workingDays);
-  const workingDays = Number.isFinite(projectWorkingDays)
+  const fallbackWorkingDays = Number.isFinite(projectWorkingDays)
     ? Math.max(0, Math.floor(projectWorkingDays))
     : 0;
+  const workingDays = training && topics.length ? topics.length : fallbackWorkingDays;
   const projectLocation = locationFormatter(project?.location);
   const subActivity = project?.subActivity || project?.activity?.subActivity || firstValue(
     [project?.jsonExt, project?.activity?.jsonExt],
@@ -165,20 +160,20 @@ export const downloadLogSheetPdf = ({
       rightPerson?.lastName || '', undefined, { sensitivity: 'base' },
     );
   });
+  const beneficiaryConstituencies = new Set();
   const body = sortedBeneficiaries.map((row, index) => {
     const person = isGroup ? (row.group?.primaryRecipient || row.group?.head) : row.individual;
     const identifiers = beneficiaryIdentifiers(row, isGroup);
     const location = locationFormatter(isGroup ? row.group?.location : row.individual?.location);
+    if (location[1]) beneficiaryConstituencies.add(location[1]);
 
     const values = {
       number: index + 1,
       beneficiary: [person?.firstName, person?.lastName].filter(Boolean).join(' '),
       nationalId: identifiers.nationalId,
       sex: personSex(identifiers.sex),
-      ta: location[1] || '',
       gvh: location[2] || '',
       village: location[3] || '',
-      phoneAccount: identifiers.paymentAccount || identifiers.phoneNumber || '',
       formNumber: identifiers.formNumber,
     };
     return [...staticColumns.map(({ key }) => values[key]), ...Array(workingDays).fill('')];
@@ -196,10 +191,10 @@ export const downloadLogSheetPdf = ({
   const contentWidth = PAGE.width - PAGE.left - PAGE.right;
   const staticColumnsWidth = measuredStaticColumns.reduce((total, column) => total + column.width, 0);
   const availableDayWidth = contentWidth - staticColumnsWidth;
-  const daysPerPage = Math.max(1, Math.floor(availableDayWidth / DAY_COLUMN_MIN_WIDTH));
+  const minimumDayWidth = training ? TOPIC_COLUMN_MIN_WIDTH : DAY_COLUMN_MIN_WIDTH;
+  const daysPerPage = Math.max(1, Math.floor(availableDayWidth / minimumDayWidth));
   const dayGroupCount = workingDays ? Math.ceil(workingDays / daysPerPage) : 1;
   const daysPerGroup = workingDays ? Math.ceil(workingDays / dayGroupCount) : 0;
-  const dayColumnWidth = workingDays ? availableDayWidth / daysPerGroup : 0;
   const dayGroups = Array.from({ length: dayGroupCount }, (_, index) => ({
     start: index * daysPerGroup,
     count: Math.min(daysPerGroup, workingDays - (index * daysPerGroup)),
@@ -207,11 +202,11 @@ export const downloadLogSheetPdf = ({
   const headerValues = {
     projectType: project?.projectType,
     programme: project?.benefitPlan?.name,
-    status: project?.status,
     modules: [...new Set(topics.map((topic) => topic.module?.name).filter(Boolean))].join(', ')
       || project?.trainingModules?.map((module) => module.name).join(', '),
     dates: [project?.sessionStartDate || '', project?.sessionEndDate || ''].join(' - '),
     location: projectLocation[0],
+    constituency: projectLocation[1] || [...beneficiaryConstituencies].join(', '),
     microCatchment: project?.microCatchment?.name,
     sector: project?.activity?.name,
     projectName: project?.name,
@@ -220,13 +215,42 @@ export const downloadLogSheetPdf = ({
     unitOfMeasure,
   };
 
+  if (training && topics.length) {
+    const label = (key) => translate(`projectBeneficiaries.logSheetPdf.${key}`);
+    autoTable(doc, {
+      startY: TOPIC_KEY_START_Y,
+      margin: { left: PAGE.left, right: PAGE.right, top: TOPIC_KEY_START_Y, bottom: PAGE.bottom },
+      head: [[label('topicKeyModule'), label('topicKeyCode'), label('topicKeyName')]],
+      body: topics.map((topic) => [topic.module?.name || '', topic.code || String(topic.sequence), topic.name || '']),
+      theme: 'grid',
+      showHead: 'everyPage',
+      rowPageBreak: 'avoid',
+      styles: { fontSize: TABLE_FONT_SIZE, cellPadding: 1.5, overflow: 'linebreak' },
+      headStyles: { fillColor: [245, 245, 245], textColor: [0, 0, 0] },
+      columnStyles: {
+        0: { cellWidth: 85 },
+        1: { cellWidth: 34 },
+      },
+      didDrawPage: () => {
+        drawPageHeader(doc, translate, headerValues);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text(label('topicKeyTitle'), PAGE.left, TABLE_START_Y);
+      },
+    });
+    doc.addPage();
+  }
+
   dayGroups.forEach(({ start, count }, groupIndex) => {
     if (groupIndex > 0) doc.addPage();
+    const dayColumnCount = training ? count : daysPerGroup;
+    const dayColumnWidth = dayColumnCount ? availableDayWidth / dayColumnCount : 0;
     const segmentBody = body.map((row) => [
       ...row.slice(0, measuredStaticColumns.length),
       ...row.slice(measuredStaticColumns.length + start, measuredStaticColumns.length + start + count),
     ]);
     const segmentHeaders = measuredStaticColumns.map((column) => column.header);
+    const isTopicHeader = ({ section, row }) => training && section === 'head' && row.index === 1;
     const head = count > 0 ? [[
       ...measuredStaticColumns.map((column) => ({ content: column.header, rowSpan: 2 })),
       {
@@ -234,7 +258,7 @@ export const downloadLogSheetPdf = ({
         colSpan: count,
       },
     ], Array.from({ length: count }, (_, dayIndex) => (
-      training ? (topics.find((topic) => Number(topic.sequence) === start + dayIndex + 1)?.code
+      training ? (topics[start + dayIndex]?.code
         || String(start + dayIndex + 1)) : `${translate('project.day')}\n${start + dayIndex + 1}`
     ))] : [segmentHeaders];
     const columnStyles = measuredStaticColumns.reduce((styles, column, index) => {
@@ -258,7 +282,7 @@ export const downloadLogSheetPdf = ({
         left: PAGE.left, right: PAGE.right, top: TABLE_START_Y, bottom: PAGE.bottom,
       },
       styles: {
-        fontSize: 5.7,
+        fontSize: TABLE_FONT_SIZE,
         cellPadding: 0.35,
         halign: 'center',
         valign: 'middle',
@@ -270,7 +294,7 @@ export const downloadLogSheetPdf = ({
         fillColor: [255, 255, 255],
         textColor: [0, 0, 0],
         fontStyle: 'bold',
-        fontSize: 5.3,
+        fontSize: TABLE_FONT_SIZE,
         overflow: 'linebreak',
         lineWidth: 0.22,
         lineColor: [40, 40, 40],
@@ -278,9 +302,25 @@ export const downloadLogSheetPdf = ({
       columnStyles,
       didDrawPage: () => drawPageHeader(doc, translate, headerValues),
       didParseCell: (data) => {
+        if (isTopicHeader(data)) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(TABLE_FONT_SIZE);
+          data.cell.styles.minCellHeight = doc.getTextWidth(String(data.cell.raw)) + 2;
+          data.cell.text = [''];
+        }
         const column = measuredStaticColumns[data.column.index];
         if (data.section === 'body' && column?.fitText) {
           fitCellText(doc, data.cell, data.cell.raw, column.width);
+        }
+      },
+      didDrawCell: (data) => {
+        if (isTopicHeader(data)) {
+          const { cell } = data;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(TABLE_FONT_SIZE);
+          const code = String(cell.raw);
+          // A 90-degree rotation places the baseline to the right of the glyphs.
+          doc.text(code, cell.x + cell.width / 2 + 1, cell.y + (cell.height + doc.getTextWidth(code)) / 2, { angle: 90 });
         }
       },
     });

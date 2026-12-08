@@ -104,6 +104,13 @@ export function fetchProject(modulesManager, params) {
   return graphql(payload, ACTION_TYPE.GET_PROJECT);
 }
 
+export function fetchTrainingAttendanceTopics(projectId) {
+  return graphql(formatPageQuery('project', [`id: "${formatGQLString(projectId)}"`], [
+    'workingDays',
+    'trainingTopics {sequence, code, name, module {id, name}}',
+  ]));
+}
+
 export function fetchProjectDeploymentType() {
   return graphql('query { projectDeploymentType }', 'PROJECT_SOCIAL_PROTECTION_DEPLOYMENT_TYPE');
 }

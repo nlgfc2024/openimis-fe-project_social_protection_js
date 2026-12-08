@@ -7,6 +7,7 @@ import {
   formatMessageWithValues,
   useModulesManager,
   coreAlert,
+  parseData,
   waitForMutation,
 } from '@openimis/fe-core';
 import { connect, useDispatch } from 'react-redux';
@@ -32,12 +33,14 @@ import { ACTION_TYPE } from '../reducer';
 import {
   bulkUpdateBeneficiaryTimeEntries,
   bulkUpdateGroupBeneficiaryTimeEntries,
+  fetchTrainingAttendanceTopics,
 } from '../actions';
 import { downloadLogSheetPdf } from '../util/log-sheet-export';
 import { hasAttendanceChanges } from '../util/trainingAttendance';
 
 function BaseProjectBeneficiaryTable({
   project,
+  projectSaving,
   isGroup,
   EnrollmentDialogComponent,
   rights,
@@ -66,6 +69,7 @@ function BaseProjectBeneficiaryTable({
   const materialTableRef = useRef();
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [attendanceSaving, setAttendanceSaving] = useState(false);
+  const [downloadingLogSheet, setDownloadingLogSheet] = useState(false);
   const [pendingChanges, setPendingChanges] = useState({});
   const [clientMutationId, setClientMutationId] = useState(null);
   const pendingChangesRef = useRef({});
@@ -193,13 +197,30 @@ function BaseProjectBeneficiaryTable({
     return () => { cancelled = true; };
   }, [clientMutationId, waitForMutationStatus, triggerFetch, showAlert, intl]);
 
-  const handleDownloadLogSheet = () => {
-    downloadLogSheetPdf({
-      project,
-      beneficiaries: mergedBeneficiaries,
-      isGroup,
-      translate: (key) => formatMessage(intl, MODULE_NAME, key),
-    });
+  const handleDownloadLogSheet = async () => {
+    setDownloadingLogSheet(true);
+    try {
+      let exportProject = project;
+      if (project.projectType === 'TRAINING') {
+        const response = await dispatch(fetchTrainingAttendanceTopics(project.id));
+        const [savedTopics] = parseData(response?.payload?.data?.project);
+        if (response?.error || response?.payload?.errors?.length || !Array.isArray(savedTopics?.trainingTopics)) {
+          throw new Error();
+        }
+        exportProject = { ...project, ...savedTopics };
+      }
+      downloadLogSheetPdf({
+        project: exportProject,
+        beneficiaries: mergedBeneficiaries,
+        isGroup,
+        translate: (key) => formatMessage(intl, MODULE_NAME, key),
+      });
+    } catch {
+      showAlert(formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.downloadLogSheet'),
+        formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.logSheetPdf.downloadError'));
+    } finally {
+      setDownloadingLogSheet(false);
+    }
   };
 
   function scrollToFirstWorkingDayColumn() {
@@ -387,6 +408,7 @@ function BaseProjectBeneficiaryTable({
             variant="contained"
             color="primary"
             size="small"
+            disabled={projectSaving || downloadingLogSheet}
             onClick={handleDownloadLogSheet}
           >
             <Typography variant="body2" noWrap>
