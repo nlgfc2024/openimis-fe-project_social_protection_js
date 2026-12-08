@@ -8,36 +8,71 @@ const PAGE = {
   width: 297, height: 210, left: 6, right: 6, top: 6, bottom: 8,
 };
 const TABLE_START_Y = 48;
-const DAY_COLUMN_MIN_WIDTH = 8;
+const DAY_COLUMN_MIN_WIDTH = 5;
 const TOPIC_COLUMN_MIN_WIDTH = 4.5;
 const TOPIC_KEY_START_Y = 55;
 const TABLE_FONT_SIZE = 9;
+const WORK_BODY_FONT_SIZE = 5.7;
+const WORK_HEAD_FONT_SIZE = 5.3;
 
-const STATIC_COLUMNS = [
+const WORK_COLUMNS = [
+  { key: 'number', translationKey: 'projectBeneficiaries.logSheetPdf.number', minWidth: 5, maxWidth: 5 },
+  {
+    key: 'beneficiary',
+    translationKey: 'projectBeneficiaries.logSheetPdf.beneficiary',
+    minWidth: 17,
+    maxWidth: 30,
+    wrap: true,
+  },
+  { key: 'nationalId', translationKey: 'projectBeneficiaries.nationalId', minWidth: 10, maxWidth: 18, fitText: true },
+  {
+    key: 'sex',
+    translationKey: 'projectBeneficiaries.logSheetPdf.sex',
+    minWidth: 5,
+    maxWidth: 5,
+    fitText: true,
+  },
+  { key: 'ta', translationKey: 'location.locationType.1', minWidth: 10, maxWidth: 16, wrap: true },
+  { key: 'gvh', translationKey: 'location.locationType.2', minWidth: 13, maxWidth: 24, wrap: true },
+  { key: 'village', translationKey: 'location.locationType.3', minWidth: 12, maxWidth: 22, wrap: true },
+  {
+    key: 'phoneAccount',
+    translationKey: 'projectBeneficiaries.logSheetPdf.phoneAccount',
+    minWidth: 10,
+    maxWidth: 18,
+    fitText: true,
+  },
+  {
+    key: 'formNumber',
+    translationKey: 'projectBeneficiaries.logSheetPdf.formNumber',
+    minWidth: 9,
+    maxWidth: 15,
+    fitText: true,
+  },
+];
+
+const TRAINING_COLUMNS = [
   { key: 'number', translationKey: 'projectBeneficiaries.logSheetPdf.number', minWidth: 7, maxWidth: 10 },
   {
     key: 'beneficiary',
     translationKey: 'projectBeneficiaries.logSheetPdf.beneficiary',
     minWidth: 24,
     maxWidth: 40,
-    wrap: true,
   },
-  { key: 'nationalId', translationKey: 'projectBeneficiaries.nationalId', minWidth: 16, maxWidth: 27, fitText: true },
+  { key: 'nationalId', translationKey: 'projectBeneficiaries.nationalId', minWidth: 16, maxWidth: 27 },
   {
     key: 'sex',
     translationKey: 'projectBeneficiaries.logSheetPdf.sex',
     minWidth: 7,
     maxWidth: 9,
-    fitText: true,
   },
-  { key: 'gvh', translationKey: 'location.locationType.2', minWidth: 16, maxWidth: 29, wrap: true },
-  { key: 'village', translationKey: 'location.locationType.3', minWidth: 16, maxWidth: 28, wrap: true },
+  { key: 'gvh', translationKey: 'location.locationType.2', minWidth: 16, maxWidth: 29 },
+  { key: 'village', translationKey: 'location.locationType.3', minWidth: 16, maxWidth: 28 },
   {
     key: 'formNumber',
     translationKey: 'projectBeneficiaries.logSheetPdf.formNumber',
     minWidth: 13,
     maxWidth: 22,
-    fitText: true,
   },
 ];
 
@@ -72,19 +107,19 @@ const fitCellText = (doc, cell, value, columnWidth) => {
   if (!text) return;
   const padding = Number(cell.styles.cellPadding || 0) * 2;
   const availableWidth = Math.max(0, columnWidth - padding);
-  const currentSize = cell.styles.fontSize || TABLE_FONT_SIZE;
+  const currentSize = cell.styles.fontSize || WORK_BODY_FONT_SIZE;
   doc.setFontSize(currentSize);
   const textWidth = doc.getTextWidth(text);
   if (textWidth > availableWidth) {
     // Keep identifiers on one line; only reduce the text as far as is needed.
-    cell.styles.fontSize = Math.max(6, (currentSize * availableWidth) / textWidth);
+    cell.styles.fontSize = Math.max(4.2, (currentSize * availableWidth) / textWidth);
   }
 };
 
-const calculateColumnWidth = (doc, values, header, minWidth, maxWidth) => {
-  doc.setFontSize(TABLE_FONT_SIZE);
+const calculateColumnWidth = (doc, values, header, minWidth, maxWidth, bodyFontSize, headFontSize) => {
+  doc.setFontSize(bodyFontSize);
   const valueWidth = Math.max(0, ...values.map((value) => doc.getTextWidth(String(value || ''))));
-  doc.setFontSize(TABLE_FONT_SIZE);
+  doc.setFontSize(headFontSize);
   const headerWidth = doc.getTextWidth(header);
   const desiredWidth = Math.max(valueWidth, headerWidth) + 1.4;
   return Math.max(minWidth, Math.min(maxWidth, desiredWidth));
@@ -98,12 +133,12 @@ const drawPageHeader = (doc, translate, values) => {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(13);
   doc.text(translate(`projectBeneficiaries.logSheetPdf.${training ? 'trainingTitle' : 'title'}`), PAGE.width / 2, 12, { align: 'center' });
-  doc.setFontSize(6.5);
+  doc.setFontSize(training ? TABLE_FONT_SIZE : 6.5);
   doc.text(translate(`projectBeneficiaries.logSheetPdf.${training ? 'trainingSubtitle' : 'subtitle'}`), PAGE.width / 2, 19, { align: 'center' });
-  doc.setFontSize(5.5);
+  doc.setFontSize(training ? TABLE_FONT_SIZE : 5.5);
   addHeaderText(doc, translate('location.locationType.0'), values.location, 6, 27, 47);
-  addHeaderText(doc, translate('location.locationType.1'), values.constituency, 6, 37, 47);
   if (training) {
+    addHeaderText(doc, translate('location.locationType.1'), values.constituency, 6, 37, 47);
     const label = (key) => translate(`projectBeneficiaries.logSheetPdf.${key}`);
     addHeaderText(doc, label('trainingProgramme'), values.programme, 54, 27, 59);
     addHeaderText(doc, label('trainingName'), values.projectName, 114, 27, 142);
@@ -119,7 +154,7 @@ const drawPageHeader = (doc, translate, values) => {
   addHeaderText(doc, translate('projectBeneficiaries.logSheetPdf.code'), values.code, 257, 27, 34);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(5.8);
-  addHeaderText(doc, translate('projectBeneficiaries.logSheetPdf.subActivity'), values.subActivity, 54, 37, 92);
+  addHeaderText(doc, translate('projectBeneficiaries.logSheetPdf.subActivity'), values.subActivity, 6, 37, 140);
   addHeaderText(doc, translate('projectBeneficiaries.logSheetPdf.unitOfMeasure'), values.unitOfMeasure, 150, 37, 141);
   doc.setFont('helvetica', 'normal');
 };
@@ -145,7 +180,9 @@ export const downloadLogSheetPdf = ({
   );
   // A4 landscape is explicit so browser/printer defaults cannot fall back to Letter.
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  const staticColumns = STATIC_COLUMNS.map((column) => ({
+  const bodyFontSize = training ? TABLE_FONT_SIZE : WORK_BODY_FONT_SIZE;
+  const headFontSize = training ? TABLE_FONT_SIZE : WORK_HEAD_FONT_SIZE;
+  const staticColumns = (training ? TRAINING_COLUMNS : WORK_COLUMNS).map((column) => ({
     ...column,
     header: translate(column.translationKey),
   }));
@@ -166,15 +203,17 @@ export const downloadLogSheetPdf = ({
     const person = isGroup ? (row.group?.primaryRecipient || row.group?.head) : row.individual;
     const identifiers = beneficiaryIdentifiers(row, isGroup);
     const location = locationFormatter(isGroup ? row.group?.location : row.individual?.location);
-    if (location[1]) beneficiaryConstituencies.add(location[1]);
+    if (training && location[1]) beneficiaryConstituencies.add(location[1]);
 
     const values = {
       number: index + 1,
       beneficiary: [person?.firstName, person?.lastName].filter(Boolean).join(' '),
       nationalId: identifiers.nationalId,
       sex: personSex(identifiers.sex),
+      ta: location[1] || '',
       gvh: location[2] || '',
       village: location[3] || '',
+      phoneAccount: identifiers.paymentAccount || identifiers.phoneNumber || '',
       formNumber: identifiers.formNumber,
     };
     return [...staticColumns.map(({ key }) => values[key]), ...Array(workingDays).fill('')];
@@ -187,6 +226,8 @@ export const downloadLogSheetPdf = ({
       column.header,
       column.minWidth,
       column.maxWidth,
+      bodyFontSize,
+      headFontSize,
     ),
   }));
   const contentWidth = PAGE.width - PAGE.left - PAGE.right;
@@ -283,11 +324,11 @@ export const downloadLogSheetPdf = ({
         left: PAGE.left, right: PAGE.right, top: TABLE_START_Y, bottom: PAGE.bottom,
       },
       styles: {
-        fontSize: TABLE_FONT_SIZE,
+        fontSize: bodyFontSize,
         cellPadding: 0.35,
         halign: 'center',
         valign: 'middle',
-        overflow: 'ellipsize',
+        overflow: training ? 'linebreak' : 'ellipsize',
         lineWidth: 0.14,
         lineColor: [80, 80, 80],
       },
@@ -295,7 +336,7 @@ export const downloadLogSheetPdf = ({
         fillColor: [255, 255, 255],
         textColor: [0, 0, 0],
         fontStyle: 'bold',
-        fontSize: TABLE_FONT_SIZE,
+        fontSize: headFontSize,
         overflow: 'linebreak',
         lineWidth: 0.22,
         lineColor: [40, 40, 40],

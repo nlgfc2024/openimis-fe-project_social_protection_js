@@ -408,7 +408,7 @@ function BaseProjectBeneficiaryTable({
             variant="contained"
             color="primary"
             size="small"
-            disabled={projectSaving || downloadingLogSheet}
+            disabled={project.projectType === 'TRAINING' && (projectSaving || downloadingLogSheet)}
             onClick={handleDownloadLogSheet}
           >
             <Typography variant="body2" noWrap>

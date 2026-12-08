@@ -8,13 +8,18 @@ function exportSheet(project) {
   const texts = [], tables = [];
   const tablePages = [];
   const rotated = [];
+  const textSizes = [];
+  let fontSize;
   let pages = 1;
   class PDF {
-    addImage() {} setFont() {} setFontSize() {} setPage() {} save() {}
+    addImage() {} setFont() {} setPage() {} save() {}
+    setFontSize(size) { fontSize = size; }
     addPage() { pages += 1; }
     getNumberOfPages() { return pages; }
     text(value, x, y, options) {
-      texts.push(Array.isArray(value) ? value.join(' ') : value);
+      const content = Array.isArray(value) ? value.join(' ') : value;
+      texts.push(content);
+      textSizes.push([content, fontSize]);
       if (options?.angle) rotated.push([value, options.angle]);
     }
     splitTextToSize(value) { return [value]; }
@@ -47,7 +52,7 @@ function exportSheet(project) {
     return dependencies[name];
   });
   module.exports.downloadLogSheetPdf({ project, beneficiaries: [], translate: (key) => key });
-  return { texts, tables, pages, tablePages, rotated };
+  return { texts, tables, pages, tablePages, rotated, textSizes };
 }
 
 test('Training logsheet shows Training details and ordered snapshot topic codes', () => {
@@ -78,6 +83,8 @@ test('Training logsheet shows Training details and ordered snapshot topic codes'
   assert.equal(result.pages, 2);
   assert.equal(result.tables[1].styles.fontSize, result.tables[0].styles.fontSize);
   assert.equal(result.tables[1].headStyles.fontSize, 9);
+  assert.equal(result.tables[1].styles.overflow, 'linebreak');
+  assert.ok(result.textSizes.some(([text, size]) => text.endsWith('trainingName: Training A') && size === 9));
   assert.ok(result.texts.includes('projectBeneficiaries.logSheetPdf.topicKeyTitle'));
   assert.deepEqual(result.tables[0].head[0], ['topicKeyModule', 'topicKeyCode', 'topicKeyName']
     .map((key) => `projectBeneficiaries.logSheetPdf.${key}`));
@@ -108,17 +115,18 @@ test('Training fits more topics per page and carries all remaining topic codes f
   }
 });
 
-test('WORK logsheet preserves Work headings and numbered day columns', () => {
-  const result = exportSheet({ projectType: 'WORK', name: 'Work A', workingDays: 2 });
+test('WORK logsheet preserves the original columns, font sizes and 24-day layout', () => {
+  const result = exportSheet({ projectType: 'WORK', name: 'Work A', workingDays: 24 });
   assert.ok(result.texts.includes('projectBeneficiaries.logSheetPdf.title'));
   assert.ok(result.texts.includes('projectBeneficiaries.logSheetPdf.subtitle'));
-  assert.deepEqual(result.tables[0].head[1], ['project.day\n1', 'project.day\n2']);
+  assert.deepEqual(result.tables[0].head[1], Array.from({ length: 24 }, (_, index) => `project.day\n${index + 1}`));
   assert.deepEqual(result.rotated, []);
-  assert.ok(result.texts.includes('location.locationType.1: Balaka North'));
+  assert.ok(result.texts.every((text) => !text.startsWith('location.locationType.1:')));
   assert.match(result.tables[0].head[0].at(-1).content, /amountOfWorkDone$/);
-  assert.ok(result.tables[0].head[0].every(({ content }) => !content.endsWith('.phoneAccount')));
-  assert.equal(result.tables[0].styles.fontSize, 9);
-  assert.equal(result.tables[0].headStyles.fontSize, 9);
+  assert.ok(result.tables[0].head[0].some(({ content }) => content.endsWith('.phoneAccount')));
+  assert.ok(result.tables[0].head[0].some(({ content }) => content === 'location.locationType.1'));
+  assert.equal(result.tables[0].styles.fontSize, 5.7);
+  assert.equal(result.tables[0].headStyles.fontSize, 5.3);
   assert.equal(result.tables.length, 1);
   assert.equal(result.pages, 1);
 });
