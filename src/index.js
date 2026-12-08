@@ -32,7 +32,7 @@ import { UtilisationAssessmentTabLabel, UtilisationAssessmentTabPanel } from './
 import { PlanApprovalConfirmationPanel, PlanApprovalTaskPreview } from './components/PlanApprovalTask';
 import { PLAN_APPROVAL_TASK_SOURCE } from './util/beneficiaryGrant';
 import { RIGHT_PROJECT_SEARCH, RIGHT_ACTIVITY_SEARCH } from './constants';
-import { deploymentMenuGate } from './util/projectDeployment';
+import { deploymentMenuGate, isTrainingDeployment } from './util/projectDeployment';
 
 // Kept identical to social_protection's route roots so the project route stays
 // nested under a benefit plan ("Phase") page.
@@ -67,6 +67,8 @@ const DEFAULT_CONFIG = {
     { key: 'projectSocialProtection.BenefitPlanProjectsSearcher', ref: BenefitPlanProjectsSearcher },
     { key: 'projectSocialProtection.ProjectPicker', ref: ProjectPicker },
     { key: 'projectSocialProtection.HotspotPicker', ref: HotspotPicker },
+    // (modulesManager) => true on TRAINING deployments, read from the backend's project_type.
+    { key: 'projectSocialProtection.isTrainingDeployment', ref: isTrainingDeployment },
     // Legacy key: fe-payroll's payroll FilterDialog resolves the project filter through
     // `socialProtection.ProjectPicker`, which social_protection registered until the project
     // domain was extracted into this module. Registering it here keeps that filter working
