@@ -382,6 +382,8 @@ function BeneficiaryTable({
   onTimeEntryChange,
   attendanceMode = false,
   workLogEditMode = false,
+  isSelectionDisabled,
+  selectionDisabledTitle,
 }) {
   // Group rows display the verified primary recipient, falling back to the
   // household head when there is none. Use the primary-recipient path for
@@ -693,9 +695,11 @@ function BeneficiaryTable({
         isLoading={fetchingBeneficiaries}
         options={{
           selection: isSelectable,
-          selectionProps: {
+          selectionProps: (rowData) => ({
             color: 'primary',
-          },
+            disabled: Boolean(isSelectionDisabled?.(rowData)),
+            title: isSelectionDisabled?.(rowData) ? selectionDisabledTitle?.(rowData) : undefined,
+          }),
           search: true,
           filtering: !attendanceMode,
           paging: true,
@@ -709,12 +713,14 @@ function BeneficiaryTable({
             backgroundColor: attendanceMode ? theme.palette.primary.main : undefined,
             whiteSpace: 'nowrap',
           },
-          cellStyle: {
+          cellStyle: (value, rowData) => ({
             padding: cellPadding,
             fontWeight: 400,
-            color: theme.palette.primary.main,
+            color: isSelectionDisabled?.(rowData)
+              ? theme.palette.text.disabled
+              : theme.palette.primary.main,
             whiteSpace: 'nowrap',
-          },
+          }),
           filterCellStyle: {
             padding: cellPadding,
             color: theme.palette.primary.main,

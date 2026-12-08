@@ -144,6 +144,8 @@
   "projectBeneficiaries.target.validation.title": "Enrollment Limit Exceeded",
   "projectBeneficiaries.target.validation.message": "Assigned ({assigned}) + selected ({selected}) beneficiaries would total {total}, exceeding the project target ({target}).",
   "projectBeneficiaries.enrollmentConflict.title": "Beneficiary Already Assigned",
+  "projectBeneficiaries.alreadyAssigned": "Already assigned to another project in this phase.",
+  "projectBeneficiaries.alreadyAssignedToProject": "Already assigned to: {project}",
   "projectBeneficiaries.enrollmentError.title": "Unable to Assign Beneficiaries",
   "projectBeneficiaries.enrollmentError.message": "The assignment could not be completed. Please try again.",
   "projectBeneficiaries.enrollmentError.close": "Close",
