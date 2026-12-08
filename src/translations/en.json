@@ -45,6 +45,7 @@
   "projectBeneficiaries.logSheetPdf.trainingProgramme": "Programme",
   "projectBeneficiaries.logSheetPdf.trainingModules": "Project Modules",
   "projectBeneficiaries.logSheetPdf.trainingDates": "Session Start / End",
+  "projectBeneficiaries.logSheetPdf.trainingMicroCatchmentName": "Micro-Catchment Name",
   "projectBeneficiaries.logSheetPdf.trainingAttendance": "Attendance",
   "projectBeneficiaries.logSheetPdf.topicKeyTitle": "Training Topic Key",
   "projectBeneficiaries.logSheetPdf.topicKeyModule": "Training Module",

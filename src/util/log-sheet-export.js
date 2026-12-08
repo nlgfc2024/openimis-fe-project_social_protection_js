@@ -109,7 +109,8 @@ const drawPageHeader = (doc, translate, values) => {
     addHeaderText(doc, label('trainingName'), values.projectName, 114, 27, 142);
     addHeaderText(doc, label('code'), values.code, 257, 27, 34);
     addHeaderText(doc, label('trainingModules'), values.modules, 54, 37, 92);
-    addHeaderText(doc, label('trainingDates'), values.dates, 150, 37, 141);
+    addHeaderText(doc, label('trainingDates'), values.dates, 150, 37, 68);
+    addHeaderText(doc, label('trainingMicroCatchmentName'), values.microCatchment, 222, 37, 69);
     return;
   }
   addHeaderText(doc, translate('projectBeneficiaries.logSheetPdf.microCatchment'), values.microCatchment, 54, 27, 59);

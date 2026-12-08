@@ -52,7 +52,8 @@ function exportSheet(project) {
 
 test('Training logsheet shows Training details and ordered snapshot topic codes', () => {
   const result = exportSheet({ projectType: 'TRAINING', name: 'Training A', workingDays: 1,
-    benefitPlan: { name: 'RMEP' }, status: 'PREPARATION', sessionStartDate: '2026-11-19',
+    benefitPlan: { name: 'RMEP' }, microCatchment: { name: 'Balaka North' },
+    status: 'PREPARATION', sessionStartDate: '2026-11-19',
     sessionEndDate: '2026-11-30', trainingTopics: [
       { sequence: 2, code: 'BM01', name: 'Business Records', module: { name: 'Business Management' } },
       { sequence: 1, code: 'E01', name: 'Business Ideas', module: { name: 'Entrepreneurship' } },
@@ -61,6 +62,7 @@ test('Training logsheet shows Training details and ordered snapshot topic codes'
   assert.ok(result.texts.some((text) => text.includes('Training A')));
   assert.ok(result.texts.every((text) => !text.includes('PREPARATION')));
   assert.ok(result.texts.some((text) => text.includes('RMEP')));
+  assert.equal(result.texts.filter((text) => text.endsWith('trainingMicroCatchmentName: Balaka North')).length, 2);
   assert.ok(result.texts.some((text) => text.includes('2026-11-19 - 2026-11-30')));
   assert.ok(result.texts.some((text) => text.includes('Entrepreneurship, Business Management')));
   assert.deepEqual(result.tables[1].head[1], ['E01', 'BM01']);
