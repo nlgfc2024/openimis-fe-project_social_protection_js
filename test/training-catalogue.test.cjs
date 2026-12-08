@@ -112,7 +112,7 @@ test('programme filter configures the existing Filter and decodes programme IDs'
 
 test('topic editor supports add and reorder and hides editing controls when read-only', () => {
   const material = Object.fromEntries(['Button', 'Grid', 'IconButton', 'Table', 'TableBody', 'TableCell',
-    'TableHead', 'TableRow', 'TextField', 'Tooltip'].map((name) => [name, name]));
+    'TableHead', 'TableRow', 'Tooltip'].map((name) => [name, name]));
   const dependencies = { '@material-ui/core/styles': { useTheme: () => ({ spacing: (value) => value * 8 }), makeStyles: () => () => ({}) }, react: React, '@openimis/fe-core': core, '@material-ui/core': material,
     '../constants': constants, '../util/trainingCatalogue': helpers };
   for (const icon of ['ArrowUpward', 'ArrowDownward', 'Delete']) dependencies[`@material-ui/icons/${icon}`] = () => null;
@@ -125,9 +125,11 @@ test('topic editor supports add and reorder and hides editing controls when read
   assert.equal(elements.some((node) => node.props.children === 'trainingModules.topicCode'), false);
   const editing = nodes(Head({ ...props, edited: { ...props.edited, uuid: 'saved-module' } }));
   assert.equal(editing.find((node) => node.props.children === 'E01').type, 'TableCell');
-  const nameField = elements.find((node) => node.type === 'TextField');
+  const nameField = elements.find((node) => node.type === 'TextInput'
+    && node.props.inputProps?.['aria-label'] === 'trainingModules.topicName');
   assert.equal(nameField.props.placeholder, 'trainingModules.topicNamePlaceholder');
-  nameField.props.onChange({ target: { value: 'Updated topic' } });
+  assert.equal(nameField.props.label, undefined);
+  nameField.props.onChange('Updated topic');
   assert.equal(changed.topics[0].name, 'Updated topic');
   elements.find((node) => node.type === 'Button').props.onClick();
   assert.equal(changed.topics.length, 3);

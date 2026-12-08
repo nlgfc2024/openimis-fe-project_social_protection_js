@@ -1,7 +1,7 @@
 import { makeStyles } from '@material-ui/core/styles';
 import React from 'react';
 import {
-  Button, Grid, IconButton, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip,
+  Button, Grid, IconButton, Table, TableBody, TableCell, TableHead, TableRow, Tooltip,
 } from '@material-ui/core';
 import ArrowUpward from '@material-ui/icons/ArrowUpward';
 import ArrowDownward from '@material-ui/icons/ArrowDownward';
@@ -17,13 +17,10 @@ const useStyles = makeStyles((theme) => ({
     tableLayout: 'fixed',
     '& .MuiTableCell-root': { paddingLeft: theme.spacing(1), paddingRight: theme.spacing(1) },
   },
-  orderColumn: { width: '3.5rem' },
-  codeColumn: {
-    width: '8rem',
-    overflowWrap: 'anywhere',
-    [theme.breakpoints.down('xs')]: { width: '4.5rem' },
-  },
-  actionsColumn: { width: '6.5rem', whiteSpace: 'nowrap' },
+  orderColumn: { width: '10%' },
+  codeColumn: { width: '18%', overflowWrap: 'anywhere' },
+  actionsColumn: { width: '20%' },
+  topicActions: { display: 'flex', flexWrap: 'wrap' },
 }));
 
 export default function TrainingModuleHeadPanel({ edited, onEditedChanged, readOnly }) {
@@ -60,12 +57,12 @@ export default function TrainingModuleHeadPanel({ edited, onEditedChanged, readO
             <TableRow key={topic.id || topic.key}>
               <TableCell>{index + 1}</TableCell>
               {showTopicCodes && <TableCell className={classes.codeColumn}>{topic.code || '—'}</TableCell>}
-              <TableCell><TextField fullWidth required placeholder={t('trainingModules.topicNamePlaceholder')}
-                disabled={readOnly} value={topic.name || ''}
+              <TableCell><TextInput required placeholder={t('trainingModules.topicNamePlaceholder')}
+                readOnly={readOnly} value={topic.name || ''}
                 inputProps={{ maxLength: 255, 'aria-label': t('trainingModules.topicName') }}
-                onChange={(event) => changeTopic(index, { name: event.target.value })} /></TableCell>
+                onChange={(name) => changeTopic(index, { name })} /></TableCell>
               <TableCell className={classes.actionsColumn}>
-                {!readOnly && <>
+                {!readOnly && <div className={classes.topicActions}>
                   <Tooltip title={t('trainingModules.moveUp')}><span><IconButton
                     size="small" aria-label={t('trainingModules.moveUp')} disabled={index === 0}
                     onClick={() => change({ topics: moveTopic(topics, index, -1) })}>
@@ -78,7 +75,7 @@ export default function TrainingModuleHeadPanel({ edited, onEditedChanged, readO
                     size="small" aria-label={t('trainingModules.removeTopic')}
                     onClick={() => change({ topics: topics.filter((_, position) => position !== index) })}>
                     <DeleteIcon /></IconButton></Tooltip>
-                </>}
+                </div>}
               </TableCell>
             </TableRow>
           ))}</TableBody>
