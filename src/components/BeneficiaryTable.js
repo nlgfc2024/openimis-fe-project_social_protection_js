@@ -23,6 +23,7 @@ import {
   formatMessage,
   fetchCustomFilter,
   useModulesManager,
+  tableRowStripeStyles,
 } from '@openimis/fe-core';
 import {
   LOC_LEVELS,
@@ -114,6 +115,7 @@ const styles = (theme) => ({
   page: theme.page,
   paper: theme.paper.classes,
   containerWrapper: {
+    ...tableRowStripeStyles(theme),
     padding: '0 20px',
     // Patch style of a nested material-table element
     // so frozen columns work correctly
@@ -725,12 +727,7 @@ function BeneficiaryTable({
             padding: cellPadding,
             color: theme.palette.primary.main,
           },
-          rowStyle: (rowData, index) => ({
-            height: attendanceMode ? '40px' : '42px',
-            backgroundColor: attendanceMode && index % 2 === 1
-              ? theme.palette.action.hover
-              : undefined,
-          }),
+          rowStyle: { height: attendanceMode ? '40px' : '42px' },
           doubleHorizontalScroll: false,
           tableLayout: 'fixed',
           emptyRowsWhenPaging: false,
