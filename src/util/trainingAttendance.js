@@ -1,9 +1,3 @@
-export const isAttended = (value) => Number.isFinite(Number(value)) && Number(value) > 0;
-
-export const attendanceCheckboxValue = (checked, originalValue) => (
-  checked === isAttended(originalValue) ? originalValue : checked ? 100 : 0
-);
-
 export const hasAttendanceChanges = (current = {}, original = {}) => {
   const value = (entry) => entry?.percentComplete == null || entry.percentComplete === ''
     ? null : Number(entry.percentComplete);

@@ -17,7 +17,6 @@ import {
   withStyles,
   ThemeProvider,
   createMuiTheme,
-  lighten,
 } from '@material-ui/core/styles';
 import { useDispatch } from 'react-redux';
 import {
@@ -31,7 +30,7 @@ import {
 } from '../util/searcher-utils';
 import { beneficiaryIdentifiers } from '../util/beneficiary-identifiers';
 import { trainingTopicColumnLabel } from '../util/trainingSetup';
-import { isAttended, trainingCompletionColumns } from '../util/trainingAttendance';
+import { trainingCompletionColumns } from '../util/trainingAttendance';
 import {
   MODULE_NAME,
   DEFAULT_PAGE_SIZE,
@@ -262,6 +261,8 @@ const getDynamicColumns = (translateFn, isGroup, customFilters = []) => {
     });
 };
 
+const isAttended = (value) => Number.isFinite(Number(value)) && Number(value) > 0;
+
 function AttendanceStatusIcon({ value, theme }) {
   return isAttended(value)
     ? <CheckBoxIcon style={{ color: theme.palette.primary.main }} />
@@ -274,12 +275,12 @@ function AttendanceEditField({
   const effectiveDayKey = dayKey || columnDef?.dayKey;
 
   const handleChange = (event) => {
-    const { checked } = event.target;
+    const newValue = event.target.checked ? 100 : 0;
+    onChange(newValue);
+
     if (onTimeEntryChange && rowData?.enrollmentId && effectiveDayKey) {
       const originalEntry = rowData.projectTimeEntriesDict?.[effectiveDayKey];
-      onChange(onTimeEntryChange(rowData.enrollmentId, effectiveDayKey, checked, originalEntry, rowData));
-    } else {
-      onChange(checked ? 100 : 0);
+      onTimeEntryChange(rowData.enrollmentId, effectiveDayKey, newValue, originalEntry, rowData);
     }
   };
 
@@ -667,7 +668,6 @@ function BeneficiaryTable({
   const isSelectable = !!onSelectionChange;
 
   const cellPadding = isSelectable ? '0' : DEFAULT_CELL_PADDING;
-  const beneficiaryRowStripe = lighten(theme.palette.primary.main, 0.9);
 
   const ContainerComponent = useCallback(
     (props) => (
@@ -733,7 +733,9 @@ function BeneficiaryTable({
           },
           rowStyle: (rowData, index) => ({
             height: attendanceMode ? '40px' : '42px',
-            backgroundColor: index % 2 === 1 ? beneficiaryRowStripe : theme.palette.background.paper,
+            backgroundColor: attendanceMode && index % 2 === 1
+              ? theme.palette.action.hover
+              : undefined,
           }),
           doubleHorizontalScroll: false,
           tableLayout: 'fixed',

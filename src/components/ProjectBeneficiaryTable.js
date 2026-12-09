@@ -34,7 +34,7 @@ import {
   bulkUpdateGroupBeneficiaryTimeEntries,
 } from '../actions';
 import { downloadLogSheetPdf } from '../util/log-sheet-export';
-import { attendanceCheckboxValue, hasAttendanceChanges } from '../util/trainingAttendance';
+import { hasAttendanceChanges } from '../util/trainingAttendance';
 
 function BaseProjectBeneficiaryTable({
   project,
@@ -73,9 +73,7 @@ function BaseProjectBeneficiaryTable({
 
   const dispatch = useDispatch();
 
-  const handleTimeEntryChange = useCallback((enrollmentId, dayKey, checked, originalEntry, rowData) => {
-    const snapshot = attendanceSnapshotRef.current[enrollmentId] || {};
-    const value = attendanceCheckboxValue(checked, snapshot[dayKey]?.percentComplete);
+  const handleTimeEntryChange = useCallback((enrollmentId, dayKey, value, originalEntry, rowData) => {
     setPendingChanges((prev) => {
       const existing = prev[enrollmentId];
       const oldData = existing?.oldData || rowData;
@@ -92,7 +90,8 @@ function BaseProjectBeneficiaryTable({
           },
         },
       };
-      newData.attendanceDirty = hasAttendanceChanges(newData.projectTimeEntriesDict, snapshot);
+      newData.attendanceDirty = hasAttendanceChanges(newData.projectTimeEntriesDict,
+        attendanceSnapshotRef.current[enrollmentId] || {});
 
       const nextChanges = {
         ...prev,
@@ -105,9 +104,7 @@ function BaseProjectBeneficiaryTable({
       pendingChangesRef.current = nextChanges;
       return nextChanges;
     });
-    return value;
   }, []);
-  const hasPendingAttendanceChanges = Object.values(pendingChanges).some(({ newData }) => newData.attendanceDirty);
 
   const mergedBeneficiaries = useMemo(() => (beneficiaries || []).map((row) => {
     const changes = pendingChanges[row.enrollmentId];
@@ -236,7 +233,6 @@ function BaseProjectBeneficiaryTable({
     const isEditing = materialTable.dataManager.bulkEditOpen;
 
     if (isEditing) {
-      if (!Object.values(pendingChangesRef.current).some(({ newData }) => newData.attendanceDirty)) return;
       const timeEntries = [];
       // Read the rows directly from MaterialTable. These are the values visible
       // in the editor and include every cell changed during the edit session.
@@ -277,7 +273,7 @@ function BaseProjectBeneficiaryTable({
 
           const normalizedNew = Number(newPercent);
 
-          if (oldPercent == null || oldPercent === '' || Number(oldPercent) !== normalizedNew) {
+          if (oldPercent !== normalizedNew) {
             timeEntries.push({
               id: newEntry?.id || oldEntry?.id || null,
               enrollmentId: newData.enrollmentId,
@@ -417,7 +413,7 @@ function BaseProjectBeneficiaryTable({
                 color="primary"
                 size="small"
                 onClick={handleToggleEdit}
-                disabled={attendanceSaving || (bulkEditOpen && !hasPendingAttendanceChanges)}
+                disabled={attendanceSaving}
               >
                 <Typography variant="body2" noWrap>
                   {bulkEditOpen

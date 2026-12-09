@@ -351,14 +351,3 @@ test('form switches Training to module selection and a derived read-only topic c
   assert.equal(render({ projectType: 'TRAINING', trainingModulesLocked: true })
     .find((node) => node.type === 'TrainingModulePicker').props.readOnly, true);
 });
-
-test('restoring a checkbox restores the original attendance value', () => {
-  const { attendanceCheckboxValue, hasAttendanceChanges } = load('util/trainingAttendance.js', {});
-  for (const original of [undefined, null, 0, 50, '100']) {
-    const snapshot = { day1: { percentComplete: original } };
-    const checked = Number(original) > 0;
-    const current = (value) => ({ day1: { percentComplete: value } });
-    assert.equal(hasAttendanceChanges(current(attendanceCheckboxValue(!checked, original)), snapshot), true);
-    assert.equal(hasAttendanceChanges(current(attendanceCheckboxValue(checked, original)), snapshot), false);
-  }
-});

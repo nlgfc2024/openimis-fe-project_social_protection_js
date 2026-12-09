@@ -3,7 +3,7 @@ import { TableCell, TableRow } from '@material-ui/core';
 import { withStyles } from '@material-ui/core/styles';
 import { MTableHeader, styles as materialTableHeaderStyles } from 'material-table/dist/components/m-table-header';
 
-const GROUP_ROW_HEIGHT = 28;
+const groupRowHeight = (theme) => theme.spacing(3.5);
 const sizingCellStyle = { height: 0, padding: 0, border: 0, fontSize: 0, lineHeight: 0 };
 
 const styles = (theme) => ({
@@ -12,7 +12,7 @@ const styles = (theme) => ({
     position: 'sticky',
     top: 0,
     zIndex: 11,
-    height: GROUP_ROW_HEIGHT,
+    height: groupRowHeight(theme),
     padding: 0,
     textAlign: 'left',
     backgroundColor: theme.palette.primary.light,
@@ -29,7 +29,7 @@ const styles = (theme) => ({
 class WorkLogHeader extends MTableHeader {
   render() {
     const head = super.render();
-    const { classes, columns, fixedLeftColumnCount, workingDaysLabel } = this.props;
+    const { classes, columns, fixedLeftColumnCount, theme, workingDaysLabel } = this.props;
     const visibleColumns = columns.filter((column) => !column.hidden && !(column.tableData.groupOrder > -1))
       .sort((left, right) => left.tableData.columnOrder - right.tableData.columnOrder);
     const headerCells = React.Children.toArray(head.props.children.props.children);
@@ -66,7 +66,7 @@ class WorkLogHeader extends MTableHeader {
         ))}
       </TableRow>,
       React.cloneElement(head.props.children, null, headerCells.map((cell) => React.cloneElement(cell, {
-        style: { ...cell.props.style, top: GROUP_ROW_HEIGHT },
+        style: { ...cell.props.style, top: groupRowHeight(theme) },
       }))),
     );
   }
