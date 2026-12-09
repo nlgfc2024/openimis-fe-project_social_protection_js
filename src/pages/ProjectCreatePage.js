@@ -349,6 +349,7 @@ function ProjectCreatePage({
         mandatoryFieldsEmpty={isMandatoryFieldsEmpty}
         canSave={canSave}
         save={handleSave}
+        saveButtonAlignment="right"
         HeadPanel={ProjectHeadPanel}
         previewProjectName={projectName}
         trainingFormConfig={trainingFormConfig}

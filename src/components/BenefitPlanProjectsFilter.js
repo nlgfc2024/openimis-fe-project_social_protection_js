@@ -117,15 +117,14 @@ function ProjectFilter({
           { name: 'name', label: 'project.name', lookup: CONTAINS_LOOKUP },
         ]}
         pickerFields={pickerFields}
-        checkboxFields={[
-          { name: 'isDeleted', label: 'project.isDeleted' },
-        ]}
+        checkboxFields={[]}
       />
       <Grid item xs={6}>
         <PublishedComponent
           pubRef="location.MwDistrictPicker"
           value={filterValue('district')}
           withNull
+          withSort={false}
           onChange={(v) => handleDistrictChange(v)}
         />
       </Grid>
@@ -135,6 +134,7 @@ function ProjectFilter({
           parentLocation={filterValue('district')}
           value={filterValue('ta')}
           withNull
+          withSort={false}
           onChange={(v) => handleTaChange(v)}
         />
       </Grid>

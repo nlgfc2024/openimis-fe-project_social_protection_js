@@ -426,6 +426,7 @@ function BenefitPlanProjectsSearcher({
         enableActionButtons
         enableHeaderActionButtons
         searcherActionsPosition="header-right"
+        exportPosition="header-left"
         compactLayout
         exportable
         exportFields={exportFields}
