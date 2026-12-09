@@ -30,7 +30,7 @@ import {
 } from '../util/searcher-utils';
 import { beneficiaryIdentifiers } from '../util/beneficiary-identifiers';
 import { trainingTopicColumnLabel } from '../util/trainingSetup';
-import { trainingCompletionColumns } from '../util/trainingAttendance';
+import { isAttended, trainingCompletionColumns } from '../util/trainingAttendance';
 import {
   MODULE_NAME,
   DEFAULT_PAGE_SIZE,
@@ -260,8 +260,6 @@ const getDynamicColumns = (translateFn, isGroup, customFilters = []) => {
     });
 };
 
-const isAttended = (value) => Number.isFinite(Number(value)) && Number(value) > 0;
-
 function AttendanceStatusIcon({ value, theme }) {
   return isAttended(value)
     ? <CheckBoxIcon style={{ color: theme.palette.primary.main }} />
@@ -274,12 +272,12 @@ function AttendanceEditField({
   const effectiveDayKey = dayKey || columnDef?.dayKey;
 
   const handleChange = (event) => {
-    const newValue = event.target.checked ? 100 : 0;
-    onChange(newValue);
-
+    const { checked } = event.target;
     if (onTimeEntryChange && rowData?.enrollmentId && effectiveDayKey) {
       const originalEntry = rowData.projectTimeEntriesDict?.[effectiveDayKey];
-      onTimeEntryChange(rowData.enrollmentId, effectiveDayKey, newValue, originalEntry, rowData);
+      onChange(onTimeEntryChange(rowData.enrollmentId, effectiveDayKey, checked, originalEntry, rowData));
+    } else {
+      onChange(checked ? 100 : 0);
     }
   };
 
