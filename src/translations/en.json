@@ -116,6 +116,7 @@
   "projectBeneficiaries.accountNumber": "Account Number",
   "projectBeneficiaries.enterTime": "Record Work Log",
   "projectBeneficiaries.downloadLogSheet": "Download Log Sheet",
+  "projectBeneficiaries.workingDaysHeader": "Working days",
   "projectBeneficiaries.logSheetPdf.title": "Project Log Sheet",
   "projectBeneficiaries.logSheetPdf.subtitle": "Monthly Works Register for Beneficiaries",
   "projectBeneficiaries.logSheetPdf.number": "No.",
