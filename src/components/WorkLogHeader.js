@@ -1,13 +1,12 @@
 import React from 'react';
 import { TableCell, TableRow } from '@material-ui/core';
-import { withStyles } from '@material-ui/core/styles';
-import { MTableHeader, styles as materialTableHeaderStyles } from 'material-table/dist/components/m-table-header';
+import { makeStyles, ThemeProvider, useTheme } from '@material-ui/core/styles';
+import { MTableHeader } from 'material-table';
 
 const groupRowHeight = (theme) => theme.spacing(3.5);
 const sizingCellStyle = { height: 0, padding: 0, border: 0, fontSize: 0, lineHeight: 0 };
 
-const styles = (theme) => ({
-  ...materialTableHeaderStyles(theme),
+const useStyles = makeStyles((theme) => ({
   groupCell: {
     position: 'sticky',
     top: 0,
@@ -24,39 +23,48 @@ const styles = (theme) => ({
     padding: theme.spacing(0, 1),
     whiteSpace: 'nowrap',
   },
-});
+}));
 
-class WorkLogHeader extends MTableHeader {
-  render() {
-    const head = super.render();
-    const { classes, columns, fixedLeftColumnCount, theme, workingDaysLabel } = this.props;
-    const visibleColumns = columns.filter((column) => !column.hidden && !(column.tableData.groupOrder > -1))
-      .sort((left, right) => left.tableData.columnOrder - right.tableData.columnOrder);
-    const headerCells = React.Children.toArray(head.props.children.props.children);
-    if (!visibleColumns.some((column) => column.dayKey) || headerCells.length !== visibleColumns.length) return head;
+const WorkLogHeaderContext = React.createContext(null);
 
-    const frozenColumnWidths = headerCells.slice(0, fixedLeftColumnCount).map(({ props }) => {
-      const width = props.style?.width;
-      return typeof width === 'number' ? `${width}px` : width;
-    }).filter(Boolean);
-    const labelOffset = frozenColumnWidths.length ? `calc(${frozenColumnWidths.join(' + ')})` : 0;
+// Keep Material Table's public header in charge of sorting and column layout.
+const GroupedTableHead = React.forwardRef(function GroupedTableHead({ children, ...headProps }, ref) {
+  const { columns, fixedLeftColumnCount, workingDaysLabel } = React.useContext(WorkLogHeaderContext);
+  const theme = useTheme();
+  const classes = useStyles();
 
-    const groups = [];
-    visibleColumns.forEach((column) => {
-      const workingDays = Boolean(column.dayKey);
-      const previous = groups[groups.length - 1];
-      if (previous?.workingDays === workingDays) previous.count += 1;
-      else groups.push({ workingDays, count: 1, key: column.tableData.id });
-    });
+  if (!React.isValidElement(children)) return <thead {...headProps} ref={ref}>{children}</thead>;
 
-    return React.cloneElement(head, null,
-      // The fixed table layout takes column widths from its first row.
+  const visibleColumns = columns.filter((column) => !column.hidden && !(column.tableData.groupOrder > -1))
+    .sort((left, right) => left.tableData.columnOrder - right.tableData.columnOrder);
+  const headerCells = React.Children.toArray(children.props.children);
+  if (!visibleColumns.some((column) => column.dayKey) || headerCells.length !== visibleColumns.length) {
+    return <thead {...headProps} ref={ref}>{children}</thead>;
+  }
+
+  const frozenColumnWidths = headerCells.slice(0, fixedLeftColumnCount).map(({ props }) => {
+    const width = props.style?.width;
+    return typeof width === 'number' ? `${width}px` : width;
+  }).filter(Boolean);
+  const labelOffset = frozenColumnWidths.length ? `calc(${frozenColumnWidths.join(' + ')})` : 0;
+
+  const groups = [];
+  visibleColumns.forEach((column) => {
+    const workingDays = Boolean(column.dayKey);
+    const previous = groups[groups.length - 1];
+    if (previous?.workingDays === workingDays) previous.count += 1;
+    else groups.push({ workingDays, count: 1, key: column.tableData.id });
+  });
+
+  return (
+    <thead {...headProps} ref={ref}>
+      {/* The fixed table layout takes column widths from its first row. */}
       <TableRow aria-hidden="true">
         {headerCells.map((cell) => {
           const { width, minWidth, maxWidth, boxSizing } = cell.props.style || {};
           return <TableCell key={cell.key} style={{ ...sizingCellStyle, width, minWidth, maxWidth, boxSizing }} />;
         })}
-      </TableRow>,
+      </TableRow>
       <TableRow>
         {groups.map(({ workingDays, count, key }) => (
           <TableCell key={key} colSpan={count} scope={workingDays ? 'colgroup' : undefined}
@@ -64,12 +72,29 @@ class WorkLogHeader extends MTableHeader {
             {workingDays && <span className={classes.groupLabel} style={{ left: labelOffset }}>{workingDaysLabel}</span>}
           </TableCell>
         ))}
-      </TableRow>,
-      React.cloneElement(head.props.children, null, headerCells.map((cell) => React.cloneElement(cell, {
+      </TableRow>
+      {React.cloneElement(children, null, headerCells.map((cell) => React.cloneElement(cell, {
         style: { ...cell.props.style, top: groupRowHeight(theme) },
-      }))),
-    );
-  }
-}
+      })))}
+    </thead>
+  );
+});
 
-export default withStyles(styles, { withTheme: true })(WorkLogHeader);
+export default function WorkLogHeader({ fixedLeftColumnCount, workingDaysLabel, ...headerProps }) {
+  const theme = useTheme();
+  const headerTheme = React.useMemo(() => ({
+    ...theme,
+    props: {
+      ...theme.props,
+      MuiTableHead: { ...theme.props?.MuiTableHead, component: GroupedTableHead },
+    },
+  }), [theme]);
+
+  return (
+    <WorkLogHeaderContext.Provider value={{ columns: headerProps.columns, fixedLeftColumnCount, workingDaysLabel }}>
+      <ThemeProvider theme={headerTheme}>
+        <MTableHeader {...headerProps} />
+      </ThemeProvider>
+    </WorkLogHeaderContext.Provider>
+  );
+}
