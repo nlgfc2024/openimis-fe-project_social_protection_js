@@ -6,7 +6,7 @@ import { injectIntl } from 'react-intl';
 import {
   Contributions,
 } from '@openimis/fe-core';
-import { makeStyles } from '@material-ui/core/styles';
+import { lighten, makeStyles } from '@material-ui/core/styles';
 import {
   PROJECT_BENEFICIARIES_TAB_VALUE,
   PROJECT_TABS_LABEL_CONTRIBUTION_KEY,
@@ -14,7 +14,12 @@ import {
 } from '../constants';
 
 const useStyles = makeStyles((theme) => ({
-  paper: theme.paper.paper,
+  paper: {
+    ...theme.paper.paper,
+    '& tbody > tr:nth-of-type(even):not(.Mui-selected):not(:hover)': {
+      backgroundColor: lighten(theme.palette.primary.main, 0.9),
+    },
+  },
   tableTitle: theme.table.title,
   tabs: {
     display: 'flex',

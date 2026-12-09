@@ -17,6 +17,7 @@ import {
   withStyles,
   ThemeProvider,
   createMuiTheme,
+  lighten,
 } from '@material-ui/core/styles';
 import { useDispatch } from 'react-redux';
 import {
@@ -667,6 +668,7 @@ function BeneficiaryTable({
   const isSelectable = !!onSelectionChange;
 
   const cellPadding = isSelectable ? '0' : DEFAULT_CELL_PADDING;
+  const beneficiaryRowStripe = lighten(theme.palette.primary.main, 0.9);
 
   const ContainerComponent = useCallback(
     (props) => (
@@ -727,9 +729,7 @@ function BeneficiaryTable({
           },
           rowStyle: (rowData, index) => ({
             height: attendanceMode ? '40px' : '42px',
-            backgroundColor: attendanceMode && index % 2 === 1
-              ? theme.palette.action.hover
-              : undefined,
+            backgroundColor: index % 2 === 1 ? beneficiaryRowStripe : theme.palette.background.paper,
           }),
           doubleHorizontalScroll: false,
           tableLayout: 'fixed',
