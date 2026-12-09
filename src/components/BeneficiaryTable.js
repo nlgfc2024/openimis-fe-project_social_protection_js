@@ -38,6 +38,7 @@ import {
   DEFAULT_MAX_WORKING_DAYS,
 } from '../constants';
 import NumberFilter from './MaterialTableNumberFilter';
+import WorkLogHeader from './WorkLogHeader';
 
 const DEFAULT_CELL_PADDING = '0 0 0 10px';
 
@@ -679,10 +680,15 @@ function BeneficiaryTable({
     [classes.containerWrapper, classes.attendanceContainerWrapper, attendanceMode],
   );
 
-  const tableComponents = useMemo(
-    () => ({ Container: ContainerComponent }),
-    [ContainerComponent],
-  );
+  const workingDaysLabel = translate('projectBeneficiaries.workingDaysHeader');
+  const showWorkingDaysHeader = attendanceMode && projectType === 'WORK';
+  const tableComponents = useMemo(() => ({
+    Container: ContainerComponent,
+    ...(showWorkingDaysHeader && {
+      Header: (props) => <WorkLogHeader {...props} workingDaysLabel={workingDaysLabel}
+        fixedLeftColumnCount={fixedLeftColumnCount} />,
+    }),
+  }), [ContainerComponent, showWorkingDaysHeader, workingDaysLabel, fixedLeftColumnCount]);
 
   return (
     <ThemeProvider theme={tableTheme}>

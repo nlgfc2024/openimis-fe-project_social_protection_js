@@ -209,7 +209,9 @@ function BaseProjectBeneficiaryTable({
     const scrollContainer = materialTableRef.current?.tableContainerDiv?.current;
     if (!scrollContainer) return;
 
-    const headerCells = scrollContainer.querySelectorAll('thead th');
+    const headerRow = scrollContainer.querySelector('table thead tr:last-child');
+    if (!headerRow) return;
+    const headerCells = headerRow.querySelectorAll('th');
     const firstTopic = [...(project.trainingTopics || [])].sort((a, b) => a.sequence - b.sequence)[0];
     const firstLabel = project.projectType === 'TRAINING' ? firstTopic?.code || '1' : '1';
     const targetHeader = Array.from(headerCells).find((th) => th.textContent.trim() === firstLabel);
