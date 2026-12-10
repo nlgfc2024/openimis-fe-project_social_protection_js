@@ -1,8 +1,11 @@
 import React from 'react';
-import { Grid } from '@material-ui/core';
+import { useIntl } from 'react-intl';
+import { Checkbox, FormControlLabel, Grid } from '@material-ui/core';
 import {
+  SearchFilterOptions,
   decodeId,
   Filter,
+  formatMessage,
   PublishedComponent,
 } from '@openimis/fe-core';
 import {
@@ -19,6 +22,7 @@ function ProjectFilter({
   onChangeFilters = () => {},
   standalone = false,
 }) {
+  const intl = useIntl();
   const filterValue = (key) => (
     filters?.[key]?.value ?? null
   );
@@ -117,9 +121,7 @@ function ProjectFilter({
           { name: 'name', label: 'project.name', lookup: CONTAINS_LOOKUP },
         ]}
         pickerFields={pickerFields}
-        checkboxFields={[
-          { name: 'isDeleted', label: 'project.isDeleted' },
-        ]}
+        checkboxFields={[]}
       />
       <Grid item xs={6}>
         <PublishedComponent
@@ -138,6 +140,22 @@ function ProjectFilter({
           onChange={(v) => handleTaChange(v)}
         />
       </Grid>
+      <SearchFilterOptions>
+        <FormControlLabel
+          control={(
+            <Checkbox
+              name="isDeleted"
+              checked={filterValue('isDeleted') ?? false}
+              onChange={(_, checked) => onChangeFilters([{
+                id: 'isDeleted',
+                value: checked,
+                filter: `isDeleted: ${checked}`,
+              }])}
+            />
+          )}
+          label={formatMessage(intl, MODULE_NAME, 'project.isDeleted')}
+        />
+      </SearchFilterOptions>
     </Grid>
   );
 }
