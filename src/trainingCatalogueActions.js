@@ -1,6 +1,9 @@
 import { graphql, graphqlMutation, formatPageQueryWithCount } from '@openimis/fe-core';
 
-const PROJECTION = ['id', 'uuid', 'name', 'programmes {id, code, name}', 'topics {id, code, name, sequence}'];
+const PROJECTION = [
+  'id', 'uuid', 'name', 'minimumAttendancePercentage',
+  'programmes {id, code, name}', 'topics {id, code, name, sequence}',
+];
 
 export const fetchTrainingModules = (params) => graphql(
   formatPageQueryWithCount('trainingModule', params, PROJECTION), 'TRAINING_MODULE_CATALOGUE',

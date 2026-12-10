@@ -8,7 +8,7 @@ import ArrowDownward from '@material-ui/icons/ArrowDownward';
 import DeleteIcon from '@material-ui/icons/Delete';
 import { PublishedComponent, TextInput, useTranslations, useModulesManager } from '@openimis/fe-core';
 import { MODULE_NAME, BENEFIT_PLAN_TYPE } from '../constants';
-import { moveTopic } from '../util/trainingCatalogue';
+import { moveTopic, validMinimumAttendance } from '../util/trainingCatalogue';
 
 const useStyles = makeStyles((theme) => ({
   root: { padding: theme.spacing(2) },
@@ -25,9 +25,22 @@ export default function TrainingModuleHeadPanel({ edited, onEditedChanged, readO
   });
   return (
     <Grid container spacing={2} className={classes.root}>
-      <Grid item xs={12} md={6}>
+      <Grid item xs={12} md={4}>
         <TextInput module={MODULE_NAME} label="trainingModules.name" required readOnly={readOnly}
           value={edited.name || ''} inputProps={{ maxLength: 255 }} onChange={(name) => change({ name })} />
+      </Grid>
+      <Grid item xs={12} md={2}>
+        <TextInput
+          module={MODULE_NAME}
+          label="trainingModules.minimumAttendance"
+          required
+          readOnly={readOnly}
+          value={edited.minimumAttendancePercentage ?? ''}
+          inputProps={{ inputMode: 'decimal' }}
+          error={!readOnly && !validMinimumAttendance(edited.minimumAttendancePercentage)
+            ? t('trainingModules.minimumAttendance.invalid') : null}
+          onChange={(minimumAttendancePercentage) => change({ minimumAttendancePercentage })}
+        />
       </Grid>
       <Grid item xs={12} md={6}>
         <PublishedComponent pubRef="socialProtection.BenefitPlanPicker" multiple required withLabel
