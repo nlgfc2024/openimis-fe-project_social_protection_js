@@ -12,6 +12,7 @@
   "trainingModules.sequence": "Order",
   "trainingModules.topicCode": "Topic code",
   "trainingModules.topicName": "Topic name",
+  "trainingModules.topicNamePlaceholder": "Enter topic name",
   "trainingModules.actions": "Actions",
   "trainingModules.moveUp": "Move topic up",
   "trainingModules.moveDown": "Move topic down",
