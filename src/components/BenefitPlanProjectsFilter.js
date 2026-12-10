@@ -25,7 +25,6 @@ function ProjectFilter({
   filters,
   onChangeFilters = () => {},
   standalone = false,
-  showDeleted = true,
   classes,
 }) {
   const filterValue = (key) => (
@@ -126,9 +125,9 @@ function ProjectFilter({
           { name: 'name', label: 'project.name', lookup: CONTAINS_LOOKUP },
         ]}
         pickerFields={pickerFields}
-        checkboxFields={showDeleted ? [
+        checkboxFields={[
           { name: 'isDeleted', label: 'project.isDeleted' },
-        ] : []}
+        ]}
       />
       <Grid item xs={6} className={classes.locationField}>
         <PublishedComponent

@@ -345,7 +345,6 @@ function BenefitPlanProjectsSearcher({
       filters={props.filters}
       onChangeFilters={props.onChangeFilters}
       standalone={standalone}
-      showDeleted={false}
     />
   );
 
