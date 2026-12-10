@@ -20,7 +20,7 @@ function load(file, dependencies = {}) {
 }
 
 const helpers = load('util/trainingCatalogue.js');
-const moduleData = () => ({ name: 'Entrepreneurship', programmes: [{ id: 'encoded-plan' }],
+const moduleData = () => ({ name: 'Entrepreneurship', minimumAttendancePercentage: '80', programmes: [{ id: 'encoded-plan' }],
   topics: [{ id: 'topic-1', code: 'E01', name: 'Business idea' }, { id: 'topic-2', code: 'E02', name: 'Planning' }] });
 
 test('topic reorder preserves original data, IDs and bounds', () => {
@@ -32,10 +32,11 @@ test('topic reorder preserves original data, IDs and bounds', () => {
   assert.equal(helpers.moveTopic(module.topics, 1, 1), module.topics);
 });
 
-test('module validation requires name, programmes, topics with names', () => {
+test('module validation requires name, minimum attendance, programmes, topics with names', () => {
   assert.equal(helpers.validTrainingModule(moduleData()), true);
   for (const changes of [{ name: '  ' }, { name: 'X'.repeat(256) }, { programmes: [] }, { topics: [] },
-    { topics: [{ name: '' }] }]) {
+    { topics: [{ name: '' }] }, { minimumAttendancePercentage: '' }, { minimumAttendancePercentage: '0' },
+    { minimumAttendancePercentage: '100.5' }, { minimumAttendancePercentage: '80.123' }]) {
     assert.equal(helpers.validTrainingModule({ ...moduleData(), ...changes }), false);
   }
 });
@@ -43,9 +44,10 @@ test('module validation requires name, programmes, topics with names', () => {
 test('mutation payload sends complete ordered topics and decoded programme IDs', () => {
   const module = moduleData();
   module.name = ' Entrepreneurship ';
+  module.minimumAttendancePercentage = ' 90.5 ';
   module.topics = [...helpers.moveTopic(module.topics, 1, -1), { key: 'local', code: ' E03 ', name: ' Marketing ' }];
   assert.deepEqual(helpers.trainingModuleInput(module, () => 'raw-plan-uuid'), {
-    name: 'Entrepreneurship', programmeIds: ['raw-plan-uuid'], topics: [
+    name: 'Entrepreneurship', minimumAttendancePercentage: '90.5', programmeIds: ['raw-plan-uuid'], topics: [
       { id: 'topic-2', name: 'Planning' },
       { id: 'topic-1', name: 'Business idea' },
       { name: 'Marketing' },
