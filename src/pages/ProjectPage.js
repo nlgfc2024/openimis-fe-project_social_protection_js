@@ -272,6 +272,7 @@ function ProjectPage({
         title="project.pageTitle"
         openDirty
         project={project}
+        projectSaving={submittingMutation}
         edited={editedProject}
         onEditedChanged={setEditedProject}
         back={back}
