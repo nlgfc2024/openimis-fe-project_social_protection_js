@@ -39,7 +39,7 @@ const PROJECT_FULL_PROJECTION = (modulesManager) => [
   ] : []),
   'targetBeneficiaries',
   'workingDays',
-  'activity {id, name}',
+  'activity {id, name, abbreviation}',
   'location' + modulesManager.getProjection('location.Location.FlatProjection'),
   // Malawi (sprint) fields
   'microCatchment {id, name, code}',
@@ -104,6 +104,13 @@ export function fetchProject(modulesManager, params) {
   return graphql(payload, ACTION_TYPE.GET_PROJECT);
 }
 
+export function fetchTrainingAttendanceTopics(projectId) {
+  return graphql(formatPageQuery('project', [`id: "${formatGQLString(projectId)}"`], [
+    'workingDays',
+    'trainingTopics {sequence, code, name, module {id, name}}',
+  ]));
+}
+
 export function fetchProjectDeploymentType() {
   return graphql('query { projectDeploymentType }', 'PROJECT_SOCIAL_PROTECTION_DEPLOYMENT_TYPE');
 }
@@ -160,12 +167,25 @@ export function fetchGroupBeneficiaries(modulesManager, params) {
   return graphql(payload, ACTION_TYPE.SEARCH_PROJECT_ELIGIBLE_GROUP_BENEFICIARIES);
 }
 
-export function fetchBlockedWorkBeneficiaryIds(projectId, beneficiaryIds, isGroup) {
+// Query conflicts only for the visible candidate page, preserving the normal
+// beneficiary search, filters, ordering and pagination.
+export function fetchProjectAssignmentConflicts({ projectId, beneficiaryIds, isGroup }) {
   return graphqlWithVariables(
-    `query ($project: UUID!, $ids: [UUID!]!, $isGroup: Boolean!) {
-      blockedWorkBeneficiaryIds(projectId: $project, beneficiaryIds: $ids, isGroup: $isGroup)
+    `query ($projectId: UUID!, $beneficiaryIds: [UUID]!, $group: Boolean!) {
+      projectAssignmentConflicts(
+        projectId: $projectId,
+        beneficiaryIds: $beneficiaryIds,
+        group: $group
+      ) { beneficiaryId projectName }
     }`,
-    { project: decodeTrainingReferenceId(projectId, decodeId), ids: beneficiaryIds, isGroup },
+    {
+      // Project IDs are UUIDs here (unlike Relay-encoded beneficiary IDs).
+      // Decoding this value as Base64 causes the browser's `atob` failure.
+      projectId,
+      beneficiaryIds,
+      group: isGroup,
+    },
+    'PROJECT_SOCIAL_PROTECTION_ASSIGNMENT_CONFLICTS',
   );
 }
 

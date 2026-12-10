@@ -23,6 +23,7 @@ import {
   formatMessage,
   fetchCustomFilter,
   useModulesManager,
+  tableRowStripeStyles,
 } from '@openimis/fe-core';
 import {
   LOC_LEVELS,
@@ -30,13 +31,14 @@ import {
 } from '../util/searcher-utils';
 import { beneficiaryIdentifiers } from '../util/beneficiary-identifiers';
 import { trainingTopicColumnLabel } from '../util/trainingSetup';
-import { trainingCompletionColumns } from '../util/trainingAttendance';
+import { isAttended, trainingCompletionColumns } from '../util/trainingAttendance';
 import {
   MODULE_NAME,
   DEFAULT_PAGE_SIZE,
   DEFAULT_MAX_WORKING_DAYS,
 } from '../constants';
 import NumberFilter from './MaterialTableNumberFilter';
+import WorkLogHeader from './WorkLogHeader';
 
 const DEFAULT_CELL_PADDING = '0 0 0 10px';
 
@@ -114,6 +116,7 @@ const styles = (theme) => ({
   page: theme.page,
   paper: theme.paper.classes,
   containerWrapper: {
+    ...tableRowStripeStyles(theme),
     padding: '0 20px',
     // Patch style of a nested material-table element
     // so frozen columns work correctly
@@ -260,8 +263,6 @@ const getDynamicColumns = (translateFn, isGroup, customFilters = []) => {
     });
 };
 
-const isAttended = (value) => Number.isFinite(Number(value)) && Number(value) > 0;
-
 function AttendanceStatusIcon({ value, theme }) {
   return isAttended(value)
     ? <CheckBoxIcon style={{ color: theme.palette.primary.main }} />
@@ -274,12 +275,12 @@ function AttendanceEditField({
   const effectiveDayKey = dayKey || columnDef?.dayKey;
 
   const handleChange = (event) => {
-    const newValue = event.target.checked ? 100 : 0;
-    onChange(newValue);
-
+    const { checked } = event.target;
     if (onTimeEntryChange && rowData?.enrollmentId && effectiveDayKey) {
       const originalEntry = rowData.projectTimeEntriesDict?.[effectiveDayKey];
-      onTimeEntryChange(rowData.enrollmentId, effectiveDayKey, newValue, originalEntry, rowData);
+      onChange(onTimeEntryChange(rowData.enrollmentId, effectiveDayKey, checked, originalEntry, rowData));
+    } else {
+      onChange(checked ? 100 : 0);
     }
   };
 
@@ -369,7 +370,6 @@ function BeneficiaryTable({
   onQueryChange,
   fetchingBeneficiaries,
   onSelectionChange,
-  disabledSelectionTitle,
   tableTitle,
   actions,
   isGroup,
@@ -383,6 +383,8 @@ function BeneficiaryTable({
   onTimeEntryChange,
   attendanceMode = false,
   workLogEditMode = false,
+  isSelectionDisabled,
+  selectionDisabledTitle,
 }) {
   // Group rows display the verified primary recipient, falling back to the
   // household head when there is none. Use the primary-recipient path for
@@ -678,10 +680,15 @@ function BeneficiaryTable({
     [classes.containerWrapper, classes.attendanceContainerWrapper, attendanceMode],
   );
 
-  const tableComponents = useMemo(
-    () => ({ Container: ContainerComponent }),
-    [ContainerComponent],
-  );
+  const workingDaysLabel = translate('projectBeneficiaries.workingDaysHeader');
+  const showWorkingDaysHeader = attendanceMode && projectType === 'WORK';
+  const tableComponents = useMemo(() => ({
+    Container: ContainerComponent,
+    ...(showWorkingDaysHeader && {
+      Header: (props) => <WorkLogHeader {...props} workingDaysLabel={workingDaysLabel}
+        fixedLeftColumnCount={fixedLeftColumnCount} />,
+    }),
+  }), [ContainerComponent, showWorkingDaysHeader, workingDaysLabel, fixedLeftColumnCount]);
 
   return (
     <ThemeProvider theme={tableTheme}>
@@ -696,8 +703,8 @@ function BeneficiaryTable({
           selection: isSelectable,
           selectionProps: (rowData) => ({
             color: 'primary',
-            disabled: Boolean(rowData.tableData?.disabled),
-            title: rowData.tableData?.disabled ? disabledSelectionTitle : undefined,
+            disabled: Boolean(isSelectionDisabled?.(rowData)),
+            title: isSelectionDisabled?.(rowData) ? selectionDisabledTitle?.(rowData) : undefined,
           }),
           search: true,
           filtering: !attendanceMode,
@@ -712,22 +719,21 @@ function BeneficiaryTable({
             backgroundColor: attendanceMode ? theme.palette.primary.main : undefined,
             whiteSpace: 'nowrap',
           },
-          cellStyle: {
+          cellStyle: (value, rowData) => ({
             padding: cellPadding,
             fontWeight: 400,
-            color: theme.palette.primary.main,
+            color: isSelectionDisabled?.(rowData)
+              ? theme.palette.text.disabled
+              : theme.palette.primary.main,
             whiteSpace: 'nowrap',
-          },
+          }),
           filterCellStyle: {
             padding: cellPadding,
             color: theme.palette.primary.main,
           },
-          rowStyle: (rowData, index) => ({
+          rowStyle: (rowData) => ({
             height: attendanceMode ? '40px' : '42px',
-            opacity: rowData?.tableData?.disabled ? 0.65 : 1,
-            backgroundColor: rowData?.tableData?.disabled
-              ? theme.palette.action.disabledBackground
-              : (attendanceMode && index % 2 === 1 ? theme.palette.action.hover : undefined),
+            opacity: isSelectionDisabled?.(rowData) ? 0.65 : undefined,
           }),
           doubleHorizontalScroll: false,
           tableLayout: 'fixed',

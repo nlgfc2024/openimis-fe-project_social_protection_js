@@ -5,6 +5,7 @@ import {
 import { injectIntl } from 'react-intl';
 import {
   Contributions,
+  tableRowStripeStyles,
 } from '@openimis/fe-core';
 import { makeStyles } from '@material-ui/core/styles';
 import {
@@ -14,7 +15,10 @@ import {
 } from '../constants';
 
 const useStyles = makeStyles((theme) => ({
-  paper: theme.paper.paper,
+  paper: {
+    ...theme.paper.paper,
+    ...tableRowStripeStyles(theme),
+  },
   tableTitle: theme.table.title,
   tabs: {
     display: 'flex',
@@ -38,6 +42,8 @@ function ProjectTabPanel({
   intl,
   rights,
   project,
+  projectSaving,
+  refreshProject,
   setConfirmedAction,
   onActiveTabChange,
 }) {
@@ -73,6 +79,8 @@ function ProjectTabPanel({
         rights={rights}
         value={activeTab}
         project={project}
+        projectSaving={projectSaving}
+        refreshProject={refreshProject}
         setConfirmedAction={setConfirmedAction}
         classes={classes}
       />

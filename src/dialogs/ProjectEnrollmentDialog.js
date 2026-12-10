@@ -24,7 +24,7 @@ import {
 import {
   fetchBeneficiaries,
   fetchGroupBeneficiaries,
-  fetchBlockedWorkBeneficiaryIds,
+  fetchProjectAssignmentConflicts,
   enrollProject,
   enrollGroupProject,
 } from '../actions';
@@ -74,6 +74,7 @@ function ProjectEnrollmentDialog({
   enrolledBeneficiaries,
   isGroup,
   fetchBeneficiaries,
+  fetchAssignmentConflicts,
   fetchingBeneficiaries,
   fetchingEnrolledBeneficiaries,
   enroll,
@@ -83,7 +84,6 @@ function ProjectEnrollmentDialog({
   journalize,
   waitForMutation: waitForMutationStatus,
 }) {
-  const dispatch = useDispatch();
   const prevSubmittingMutationRef = useRef();
   const modulesManager = useModulesManager();
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -217,27 +217,7 @@ function ProjectEnrollmentDialog({
     if (isWork) setCheckingWorkAssignments(true);
     const response = await fetchBeneficiaries(modulesManager, gqlFilters);
     const payload = response?.payload?.data?.[payloadField] || {};
-    const edges = payload.edges || [];
-    let blockedIds = new Set();
-    if (isWork && edges.length) {
-      const conflicts = await dispatch(fetchBlockedWorkBeneficiaryIds(
-        project.id, edges.map(({ node }) => decodeId(node.id)), Boolean(isGroup),
-      ));
-      const ids = conflicts?.payload?.data?.blockedWorkBeneficiaryIds;
-      if (conflicts?.error || !Array.isArray(ids)) {
-        showEnrollmentError(translate('projectBeneficiaries.checkAssignmentsError'));
-        setPageData([]);
-        return { data: [], page, newPageSize, totalCount: 0 };
-      }
-      blockedIds = new Set(ids);
-      if (blockedIds.size) {
-        setSelectedIds((previous) => new Set([...previous].filter((id) => !blockedIds.has(id))));
-      }
-    }
-    if (isWork && !response?.error && response?.payload?.data?.[payloadField]) {
-      setCheckingWorkAssignments(false);
-    }
-    const rows = edges.map(({ node }) => {
+    const candidateRows = (payload.edges || []).map(({ node }) => {
       const decodedId = decodeId(node.id);
       return {
         ...node,
@@ -245,8 +225,49 @@ function ProjectEnrollmentDialog({
         jsonExt: typeof node.jsonExt === 'string' ? JSON.parse(node.jsonExt) : node.jsonExt,
         tableData: {
           ...node.tableData,
-          checked: !blockedIds.has(decodedId) && selectedIds.has(decodedId),
-          disabled: blockedIds.has(decodedId),
+          checked: selectedIds.has(decodedId),
+        },
+      };
+    });
+
+    const conflictsResponse = candidateRows.length
+      ? await fetchAssignmentConflicts({
+        projectId: project.id,
+        beneficiaryIds: candidateRows.map((row) => row.id),
+        isGroup: Boolean(isGroup),
+      })
+      : null;
+    const conflicts = conflictsResponse?.payload?.data?.projectAssignmentConflicts;
+    if (isWork) {
+      if (response?.error || !response?.payload?.data?.[payloadField]
+        || (candidateRows.length && !Array.isArray(conflicts))) {
+        showEnrollmentError(translate('projectBeneficiaries.checkAssignmentsError'));
+        setPageData([]);
+        return { data: [], page, newPageSize, totalCount: 0 };
+      }
+      setCheckingWorkAssignments(false);
+    }
+    const conflictsByBeneficiaryId = new Map((conflicts || []).map((conflict) => [
+      conflict.beneficiaryId,
+      conflict.projectName,
+    ]));
+    // A concurrent assignment can make a previously selected row unavailable
+    // while this dialog is open. Never submit it from stale local state.
+    if (conflictsByBeneficiaryId.size) {
+      setSelectedIds((previousIds) => new Set(
+        [...previousIds].filter((id) => !conflictsByBeneficiaryId.has(id)),
+      ));
+    }
+    const rows = candidateRows.map((row) => {
+      const hasAssignmentConflict = conflictsByBeneficiaryId.has(row.id);
+      return {
+        ...row,
+        assignmentConflict: hasAssignmentConflict,
+        assignmentConflictProjectName: conflictsByBeneficiaryId.get(row.id),
+        tableData: {
+          ...row.tableData,
+          checked: !hasAssignmentConflict && row.tableData.checked,
+          disabled: hasAssignmentConflict,
         },
       };
     });
@@ -273,7 +294,9 @@ function ProjectEnrollmentDialog({
     const selectedIdsCopy = new Set(selectedIds);
 
     const currentPageIds = new Set(pageData.map((row) => row.id));
-    const newlySelectedIds = new Set(selectedRows.filter((row) => !row.tableData?.disabled).map((row) => row.id));
+    const newlySelectedIds = new Set(selectedRows
+      .filter((row) => !row.assignmentConflict)
+      .map((row) => row.id));
 
     // remove deselected
     currentPageIds.forEach((id) => {
@@ -365,6 +388,7 @@ function ProjectEnrollmentDialog({
     showEnrollmentError(errorMessages.join('; '));
   };
 
+  const dispatch = useDispatch();
   const actionType = isGroup
     ? ACTION_TYPE.SEARCH_PROJECT_GROUP_BENEFICIARIES
     : ACTION_TYPE.SEARCH_PROJECT_BENEFICIARIES;
@@ -400,7 +424,7 @@ function ProjectEnrollmentDialog({
         ...row,
         tableData: {
           ...row.tableData,
-          checked: !row.tableData?.disabled && enrolledIds.has(row.id),
+          checked: !row.assignmentConflict && enrolledIds.has(row.id),
         },
       }));
       setPageData(updatedData);
@@ -439,7 +463,15 @@ function ProjectEnrollmentDialog({
             isGroup={isGroup}
             appliedFilters={filters}
             appliedPageSize={pageSize}
-            disabledSelectionTitle={translate('projectBeneficiaries.assignedToAnotherWorkActivity')}
+            isSelectionDisabled={(row) => row.assignmentConflict}
+            selectionDisabledTitle={(row) => (row.assignmentConflictProjectName
+              ? formatMessageWithValues(
+                intl,
+                MODULE_NAME,
+                'projectBeneficiaries.alreadyAssignedToProject',
+                { project: row.assignmentConflictProjectName },
+              )
+              : translate('projectBeneficiaries.alreadyAssigned'))}
           />
         </DialogContent>
 
@@ -450,7 +482,8 @@ function ProjectEnrollmentDialog({
             color="primary"
             autoFocus
             className={classes.saveButton}
-            disabled={fetchingEnrolledBeneficiaries || fetchingBeneficiaries || checkingWorkAssignments || submittingMutation}
+            disabled={fetchingEnrolledBeneficiaries || fetchingBeneficiaries
+              || checkingWorkAssignments || submittingMutation}
           >
             {translate('projectBeneficiaries.save')}
           </Button>
@@ -488,6 +521,7 @@ const mapStateToPropsBeneficiary = (state) => ({
 
 const mapDispatchToPropsBeneficiary = (dispatch) => bindActionCreators({
   fetchBeneficiaries,
+  fetchAssignmentConflicts: fetchProjectAssignmentConflicts,
   enroll: enrollProject,
   coreAlert,
   journalize,
@@ -502,6 +536,7 @@ const mapStateToPropsGroupBeneficiary = (state) => ({
 
 const mapDispatchToPropsGroupBeneficiary = (dispatch) => bindActionCreators({
   fetchBeneficiaries: fetchGroupBeneficiaries,
+  fetchAssignmentConflicts: fetchProjectAssignmentConflicts,
   enroll: enrollGroupProject,
   coreAlert,
   journalize,

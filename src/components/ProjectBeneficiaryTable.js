@@ -7,6 +7,7 @@ import {
   formatMessageWithValues,
   useModulesManager,
   coreAlert,
+  parseData,
   waitForMutation,
 } from '@openimis/fe-core';
 import { connect, useDispatch } from 'react-redux';
@@ -32,12 +33,15 @@ import { ACTION_TYPE } from '../reducer';
 import {
   bulkUpdateBeneficiaryTimeEntries,
   bulkUpdateGroupBeneficiaryTimeEntries,
+  fetchTrainingAttendanceTopics,
 } from '../actions';
 import { downloadLogSheetPdf } from '../util/log-sheet-export';
-import { hasAttendanceChanges } from '../util/trainingAttendance';
+import { attendanceCheckboxValue, hasAttendanceChanges } from '../util/trainingAttendance';
 
 function BaseProjectBeneficiaryTable({
   project,
+  projectSaving,
+  refreshProject,
   isGroup,
   EnrollmentDialogComponent,
   rights,
@@ -51,6 +55,8 @@ function BaseProjectBeneficiaryTable({
   waitForMutation: waitForMutationStatus,
 }) {
   const theme = useTheme();
+  const training = project?.projectType === 'TRAINING';
+  const canRecordAttendance = !training || ['INITIATED', 'IN_PROGRESS'].includes(project.status);
   const orderBy = isGroup ? 'orderBy: ["group__code"]' : 'orderBy: ["individual__first_name", "individual__last_name"]';
   const actionType = isGroup
     ? ACTION_TYPE.SEARCH_PROJECT_GROUP_BENEFICIARIES
@@ -66,6 +72,7 @@ function BaseProjectBeneficiaryTable({
   const materialTableRef = useRef();
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [attendanceSaving, setAttendanceSaving] = useState(false);
+  const [downloadingLogSheet, setDownloadingLogSheet] = useState(false);
   const [pendingChanges, setPendingChanges] = useState({});
   const [clientMutationId, setClientMutationId] = useState(null);
   const pendingChangesRef = useRef({});
@@ -73,7 +80,9 @@ function BaseProjectBeneficiaryTable({
 
   const dispatch = useDispatch();
 
-  const handleTimeEntryChange = useCallback((enrollmentId, dayKey, value, originalEntry, rowData) => {
+  const handleTimeEntryChange = useCallback((enrollmentId, dayKey, checked, originalEntry, rowData) => {
+    const snapshot = attendanceSnapshotRef.current[enrollmentId] || {};
+    const value = attendanceCheckboxValue(checked, snapshot[dayKey]?.percentComplete);
     setPendingChanges((prev) => {
       const existing = prev[enrollmentId];
       const oldData = existing?.oldData || rowData;
@@ -90,8 +99,7 @@ function BaseProjectBeneficiaryTable({
           },
         },
       };
-      newData.attendanceDirty = hasAttendanceChanges(newData.projectTimeEntriesDict,
-        attendanceSnapshotRef.current[enrollmentId] || {});
+      newData.attendanceDirty = hasAttendanceChanges(newData.projectTimeEntriesDict, snapshot);
 
       const nextChanges = {
         ...prev,
@@ -104,7 +112,9 @@ function BaseProjectBeneficiaryTable({
       pendingChangesRef.current = nextChanges;
       return nextChanges;
     });
+    return value;
   }, []);
+  const hasPendingAttendanceChanges = Object.values(pendingChanges).some(({ newData }) => newData.attendanceDirty);
 
   const mergedBeneficiaries = useMemo(() => (beneficiaries || []).map((row) => {
     const changes = pendingChanges[row.enrollmentId];
@@ -174,6 +184,7 @@ function BaseProjectBeneficiaryTable({
           formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.timeEntry.success.title'),
           formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.timeEntry.success.message'),
         );
+        if (training && project.status === 'INITIATED') refreshProject?.();
       } else {
         const messages = Array.isArray(result?.error)
           ? result.error.map((error) => error.detail || error.message).filter(Boolean).join('; ') : '';
@@ -191,22 +202,41 @@ function BaseProjectBeneficiaryTable({
       }
     });
     return () => { cancelled = true; };
-  }, [clientMutationId, waitForMutationStatus, triggerFetch, showAlert, intl]);
+  }, [clientMutationId, waitForMutationStatus, triggerFetch, showAlert, intl, training, project.status, refreshProject]);
 
-  const handleDownloadLogSheet = () => {
-    downloadLogSheetPdf({
-      project,
-      beneficiaries: mergedBeneficiaries,
-      isGroup,
-      translate: (key) => formatMessage(intl, MODULE_NAME, key),
-    });
+  const handleDownloadLogSheet = async () => {
+    setDownloadingLogSheet(true);
+    try {
+      let exportProject = project;
+      if (project.projectType === 'TRAINING') {
+        const response = await dispatch(fetchTrainingAttendanceTopics(project.id));
+        const [savedTopics] = parseData(response?.payload?.data?.project);
+        if (response?.error || response?.payload?.errors?.length || !Array.isArray(savedTopics?.trainingTopics)) {
+          throw new Error();
+        }
+        exportProject = { ...project, ...savedTopics };
+      }
+      downloadLogSheetPdf({
+        project: exportProject,
+        beneficiaries: mergedBeneficiaries,
+        isGroup,
+        translate: (key) => formatMessage(intl, MODULE_NAME, key),
+      });
+    } catch {
+      showAlert(formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.downloadLogSheet'),
+        formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.logSheetPdf.downloadError'));
+    } finally {
+      setDownloadingLogSheet(false);
+    }
   };
 
   function scrollToFirstWorkingDayColumn() {
     const scrollContainer = materialTableRef.current?.tableContainerDiv?.current;
     if (!scrollContainer) return;
 
-    const headerCells = scrollContainer.querySelectorAll('thead th');
+    const headerRow = scrollContainer.querySelector('table thead tr:last-child');
+    if (!headerRow) return;
+    const headerCells = headerRow.querySelectorAll('th');
     const firstTopic = [...(project.trainingTopics || [])].sort((a, b) => a.sequence - b.sequence)[0];
     const firstLabel = project.projectType === 'TRAINING' ? firstTopic?.code || '1' : '1';
     const targetHeader = Array.from(headerCells).find((th) => th.textContent.trim() === firstLabel);
@@ -231,6 +261,7 @@ function BaseProjectBeneficiaryTable({
     const isEditing = materialTable.dataManager.bulkEditOpen;
 
     if (isEditing) {
+      if (!Object.values(pendingChangesRef.current).some(({ newData }) => newData.attendanceDirty)) return;
       const timeEntries = [];
       // Read the rows directly from MaterialTable. These are the values visible
       // in the editor and include every cell changed during the edit session.
@@ -271,7 +302,7 @@ function BaseProjectBeneficiaryTable({
 
           const normalizedNew = Number(newPercent);
 
-          if (oldPercent !== normalizedNew) {
+          if (oldPercent == null || oldPercent === '' || Number(oldPercent) !== normalizedNew) {
             timeEntries.push({
               id: newEntry?.id || oldEntry?.id || null,
               enrollmentId: newData.enrollmentId,
@@ -387,6 +418,7 @@ function BaseProjectBeneficiaryTable({
             variant="contained"
             color="primary"
             size="small"
+            disabled={project.projectType === 'TRAINING' && (projectSaving || downloadingLogSheet)}
             onClick={handleDownloadLogSheet}
           >
             <Typography variant="body2" noWrap>
@@ -401,6 +433,7 @@ function BaseProjectBeneficiaryTable({
                 color="primary"
                 size="small"
                 onClick={() => setEnrollmentDialogOpen(true)}
+                disabled={!canRecordAttendance || (training && projectSaving)}
               >
                 <Typography variant="body2" noWrap>
                   {formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.enroll')}
@@ -411,7 +444,8 @@ function BaseProjectBeneficiaryTable({
                 color="primary"
                 size="small"
                 onClick={handleToggleEdit}
-                disabled={attendanceSaving}
+                disabled={attendanceSaving || !canRecordAttendance || (training && projectSaving)
+                  || (bulkEditOpen && !hasPendingAttendanceChanges)}
               >
                 <Typography variant="body2" noWrap>
                   {bulkEditOpen
