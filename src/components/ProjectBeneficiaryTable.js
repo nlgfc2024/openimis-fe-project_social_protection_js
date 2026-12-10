@@ -41,6 +41,7 @@ import { attendanceCheckboxValue, hasAttendanceChanges } from '../util/trainingA
 function BaseProjectBeneficiaryTable({
   project,
   projectSaving,
+  refreshProject,
   isGroup,
   EnrollmentDialogComponent,
   rights,
@@ -54,6 +55,8 @@ function BaseProjectBeneficiaryTable({
   waitForMutation: waitForMutationStatus,
 }) {
   const theme = useTheme();
+  const training = project?.projectType === 'TRAINING';
+  const canRecordAttendance = !training || ['INITIATED', 'IN_PROGRESS'].includes(project.status);
   const orderBy = isGroup ? 'orderBy: ["group__code"]' : 'orderBy: ["individual__first_name", "individual__last_name"]';
   const actionType = isGroup
     ? ACTION_TYPE.SEARCH_PROJECT_GROUP_BENEFICIARIES
@@ -181,6 +184,7 @@ function BaseProjectBeneficiaryTable({
           formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.timeEntry.success.title'),
           formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.timeEntry.success.message'),
         );
+        if (training && project.status === 'INITIATED') refreshProject?.();
       } else {
         const messages = Array.isArray(result?.error)
           ? result.error.map((error) => error.detail || error.message).filter(Boolean).join('; ') : '';
@@ -198,7 +202,7 @@ function BaseProjectBeneficiaryTable({
       }
     });
     return () => { cancelled = true; };
-  }, [clientMutationId, waitForMutationStatus, triggerFetch, showAlert, intl]);
+  }, [clientMutationId, waitForMutationStatus, triggerFetch, showAlert, intl, training, project.status, refreshProject]);
 
   const handleDownloadLogSheet = async () => {
     setDownloadingLogSheet(true);
@@ -429,6 +433,7 @@ function BaseProjectBeneficiaryTable({
                 color="primary"
                 size="small"
                 onClick={() => setEnrollmentDialogOpen(true)}
+                disabled={!canRecordAttendance || (training && projectSaving)}
               >
                 <Typography variant="body2" noWrap>
                   {formatMessage(intl, MODULE_NAME, 'projectBeneficiaries.enroll')}
@@ -439,7 +444,8 @@ function BaseProjectBeneficiaryTable({
                 color="primary"
                 size="small"
                 onClick={handleToggleEdit}
-                disabled={attendanceSaving || (bulkEditOpen && !hasPendingAttendanceChanges)}
+                disabled={attendanceSaving || !canRecordAttendance || (training && projectSaving)
+                  || (bulkEditOpen && !hasPendingAttendanceChanges)}
               >
                 <Typography variant="body2" noWrap>
                   {bulkEditOpen

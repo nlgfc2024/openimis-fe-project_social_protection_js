@@ -19,16 +19,16 @@ function ProjectBeneficiariesTabLabel({
 }
 
 function ProjectBeneficiariesTabPanel({
-  value, project, projectSaving,
+  value, project, projectSaving, refreshProject,
 }) {
   return (
     <div hidden={value !== PROJECT_BENEFICIARIES_TAB_VALUE}>
       {value === PROJECT_BENEFICIARIES_TAB_VALUE && (
         <div>
           {project.benefitPlan?.type === BENEFIT_PLAN_TYPE.INDIVIDUAL ? (
-            <ProjectBeneficiaryTable project={project} projectSaving={projectSaving} />
+            <ProjectBeneficiaryTable project={project} projectSaving={projectSaving} refreshProject={refreshProject} />
           ) : (
-            <ProjectGroupBeneficiaryTable project={project} projectSaving={projectSaving} />
+            <ProjectGroupBeneficiaryTable project={project} projectSaving={projectSaving} refreshProject={refreshProject} />
           )}
         </div>
       )}

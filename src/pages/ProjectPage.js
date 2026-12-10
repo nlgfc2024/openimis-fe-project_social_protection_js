@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import _ from 'lodash';
 import {
   Form,
@@ -78,6 +78,8 @@ function ProjectPage({
   const [activeTab, setActiveTab] = useState(PROJECT_BENEFICIARIES_TAB_VALUE);
 
   const dispatch = useDispatch();
+  const refreshProject = useCallback(() => fetchProject(modulesManager, [`id: "${project?.id || projectUuid}"`]),
+    [fetchProject, modulesManager, project?.id, projectUuid]);
 
   const prevSubmittingMutationRef = useRef();
 
@@ -273,6 +275,7 @@ function ProjectPage({
         openDirty
         project={project}
         projectSaving={submittingMutation}
+        refreshProject={refreshProject}
         edited={editedProject}
         onEditedChanged={setEditedProject}
         back={back}

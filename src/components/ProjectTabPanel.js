@@ -43,6 +43,7 @@ function ProjectTabPanel({
   rights,
   project,
   projectSaving,
+  refreshProject,
   setConfirmedAction,
   onActiveTabChange,
 }) {
@@ -79,6 +80,7 @@ function ProjectTabPanel({
         value={activeTab}
         project={project}
         projectSaving={projectSaving}
+        refreshProject={refreshProject}
         setConfirmedAction={setConfirmedAction}
         classes={classes}
       />
