@@ -9,7 +9,7 @@ import AddIcon from '@material-ui/icons/Add';
 import EditIcon from '@material-ui/icons/Edit';
 import DeleteIcon from '@material-ui/icons/Delete';
 import {
-  Form, Searcher, decodeId, useModulesManager, useTranslations,
+  Searcher, decodeId, useModulesManager, useTranslations,
 } from '@openimis/fe-core';
 import {
   MODULE_NAME, DEFAULT_PAGE_SIZE, ROWS_PER_PAGE_OPTIONS,
@@ -23,9 +23,8 @@ import { validTrainingModule, trainingModuleInput, trainingCatalogueError } from
 
 const useStyles = makeStyles((theme) => ({
   page: { padding: theme.spacing(2) },
-  dialogContent: { padding: theme.spacing(0.25) },
-  formPaper: { margin: 0, boxShadow: 'none' },
-  dialogActions: { padding: theme.spacing(0, 0.5) },
+  dialogContent: { minWidth: 0, padding: 0, scrollbarGutter: 'stable' },
+  dialogActions: { padding: theme.spacing(1, 3) },
 }));
 
 export default function TrainingModulesPage() {
@@ -38,13 +37,13 @@ export default function TrainingModulesPage() {
   const [edited, setEdited] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [saveAttempt, setSaveAttempt] = useState(0);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const request = useRef(0);
   const mounted = useRef(true);
   const canRead = isTrainingDeployment(manager) && rights.includes(RIGHT_ACTIVITY_SEARCH);
   const canEdit = edited?.uuid ? rights.includes(RIGHT_ACTIVITY_UPDATE) : rights.includes(RIGHT_ACTIVITY_CREATE);
+  const canSave = () => !saving && canEdit && validTrainingModule(edited);
   useEffect(() => () => { mounted.current = false; }, []);
 
   const fetch = useCallback(async (params) => {
@@ -69,7 +68,7 @@ export default function TrainingModulesPage() {
   }, [dispatch, canRead]);
 
   const save = async () => {
-    if (saving || !canEdit || !validTrainingModule(edited)) return;
+    if (!canSave()) return;
     setSaving(true);
     setError('');
     try {
@@ -81,7 +80,7 @@ export default function TrainingModulesPage() {
     } catch (failure) {
       if (mounted.current) setError(failure.message);
     } finally {
-      if (mounted.current) { setSaving(false); setSaveAttempt((previous) => previous + 1); }
+      if (mounted.current) setSaving(false);
     }
   };
 
@@ -125,19 +124,24 @@ export default function TrainingModulesPage() {
         ]} sorts={() => [['name', true], null, null, null]} rowIdentifier={(module) => module.uuid}
         searcherActions={[{ label: t('trainingModules.create'), icon: <AddIcon />,
           authorized: rights.includes(RIGHT_ACTIVITY_CREATE), onClick: () => {
-            setError(''); setEdited({ name: '', programmes: [], topics: [{ key: 'initial', code: '', name: '' }] });
+            setError(''); setEdited({ name: '', programmes: [], topics: [{ key: 'initial', name: '' }] });
           } }]} enableActionButtons={false} enableHeaderActionButtons />
 
-      <Dialog open={Boolean(edited)} maxWidth="lg" fullWidth onClose={() => !saving && setEdited(null)}>
+      <Dialog open={Boolean(edited)} maxWidth="lg" fullWidth aria-labelledby="training-module-dialog-title"
+        onClose={() => !saving && setEdited(null)}>
+        <DialogTitle id="training-module-dialog-title">
+          {t(edited?.uuid ? 'trainingModules.edit' : 'trainingModules.create')}
+        </DialogTitle>
         <DialogContent className={classes.dialogContent}>
           {error && <Typography color="error" role="alert">{error}</Typography>}
-          {edited && <Form classes={{ paper: classes.formPaper }} module={MODULE_NAME} title={edited.uuid ? 'trainingModules.edit' : 'trainingModules.create'}
-            openDirty edited={edited} edited_id={edited.uuid || 'new'} update={saveAttempt}
-            onEditedChanged={setEdited} HeadPanel={TrainingModuleHeadPanel}
-            readOnly={!canEdit || saving} canSave={() => !saving && canEdit && validTrainingModule(edited)}
-            save={() => { save(); }} saveTooltip={t('trainingModules.save')} />}
+          {edited && <TrainingModuleHeadPanel edited={edited} onEditedChanged={setEdited} readOnly={!canEdit || saving} />}
         </DialogContent>
-        <DialogActions className={classes.dialogActions}><Button disabled={saving} onClick={() => setEdited(null)}>{t('trainingModules.cancel')}</Button></DialogActions>
+        <DialogActions className={classes.dialogActions}>
+          <Button disabled={saving} onClick={() => setEdited(null)}>{t('trainingModules.cancel')}</Button>
+          {canEdit && <Button color="primary" variant="contained" disabled={!canSave()} onClick={save}>
+            {t('trainingModules.save')}
+          </Button>}
+        </DialogActions>
       </Dialog>
 
       <Dialog open={Boolean(deleting)} onClose={() => !saving && setDeleting(null)}>

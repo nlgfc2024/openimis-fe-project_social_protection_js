@@ -153,7 +153,7 @@ function ProjectCreatePage({
 
   const generatedProjectName = [
     editedProject?.hotspot?.name,
-    editedProject?.activity?.name,
+    editedProject?.activity?.abbreviation || editedProject?.activity?.name,
     editedProject?.benefitPlan?.name,
   ].filter(Boolean).join('-');
   const generatedName = editedProject?.knownPlace

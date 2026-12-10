@@ -79,8 +79,20 @@ const Head = load('components/ProjectHeadPanel.js', {
 const nodes = (node) => !node || typeof node !== 'object' ? []
   : [node, ...React.Children.toArray(node.props?.children).flatMap(nodes)];
 const render = (config, project = { projectType: 'TRAINING' }) => nodes(new Head({
-  edited: project, trainingFormConfig: config, classes: {}, intl: {}, readOnly: false,
+  edited: project, project, trainingFormConfig: config, classes: {}, intl: {}, readOnly: false,
 }).render());
+
+test('Training status is automatic until it can be completed manually', () => {
+  const statusPicker = (project) => render(null, { projectType: 'TRAINING', ...project })
+    .find((node) => node.type === 'StatusPicker').props;
+  assert.equal(statusPicker({}).value, 'PREPARATION');
+  assert.equal(statusPicker({}).readOnly, true);
+  assert.equal(statusPicker({ id: 'training', status: 'INITIATED' }).readOnly, true);
+  const inProgress = statusPicker({ id: 'training', status: 'IN_PROGRESS' });
+  assert.equal(inProgress.readOnly, false);
+  assert.deepEqual(inProgress.statuses, ['IN_PROGRESS', 'COMPLETED']);
+  assert.equal(statusPicker({ id: 'training', status: 'COMPLETED' }).readOnly, true);
+});
 
 test('JSON controls field visibility, required markers and read-only state', () => {
   const elements = render({ fields: { hotspot: rule({ visible: false }),

@@ -30,11 +30,12 @@ function ActivityPicker({
   const { isLoading, data, error } = useGraphqlQuery(
     `
     query ActivityPicker($search: String, $first: Int, $isDeleted: Boolean) {
-      activity(name_Icontains: $search, first: $first, isDeleted: $isDeleted, orderBy: "name") {
+      activity(search: $search, first: $first, isDeleted: $isDeleted, orderBy: "name") {
         edges {
           node {
             id
             name
+            abbreviation
           }
         }
       }
@@ -56,7 +57,9 @@ function ActivityPicker({
       options={activities}
       isLoading={isLoading}
       value={value ?? null}
-      getOptionLabel={(option) => option.name}
+      getOptionLabel={(option) => (
+        option?.abbreviation ? `${option.abbreviation} — ${option.name}` : option?.name || ''
+      )}
       onChange={(v) => onChange(v, v ? v.name : null)}
       filterOptions={filter}
       filterSelectedOptions={filterSelectedOptions}

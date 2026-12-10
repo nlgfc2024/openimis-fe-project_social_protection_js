@@ -39,7 +39,7 @@ const PROJECT_FULL_PROJECTION = (modulesManager) => [
   ] : []),
   'targetBeneficiaries',
   'workingDays',
-  'activity {id, name}',
+  'activity {id, name, abbreviation}',
   'location' + modulesManager.getProjection('location.Location.FlatProjection'),
   // Malawi (sprint) fields
   'microCatchment {id, name, code}',
@@ -102,6 +102,13 @@ export function fetchBenefitPlanProjects(modulesManager, params) {
 export function fetchProject(modulesManager, params) {
   const payload = formatPageQuery('project', params, PROJECT_FULL_PROJECTION(modulesManager));
   return graphql(payload, ACTION_TYPE.GET_PROJECT);
+}
+
+export function fetchTrainingAttendanceTopics(projectId) {
+  return graphql(formatPageQuery('project', [`id: "${formatGQLString(projectId)}"`], [
+    'workingDays',
+    'trainingTopics {sequence, code, name, module {id, name}}',
+  ]));
 }
 
 export function fetchProjectDeploymentType() {
