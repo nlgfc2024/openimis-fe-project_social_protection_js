@@ -20,10 +20,8 @@ export const formatPercentage = (value) => (value === null || value === undefine
 export const validTrainingModule = (module) => {
   if (!module?.name?.trim() || module.name.trim().length > 255 || !module.programmes?.length
       || !module.topics?.length || !validMinimumAttendance(module.minimumAttendancePercentage)) return false;
-  const codes = module.topics.map((topic) => topic.code?.trim());
-  return new Set(codes).size === codes.length && module.topics.every((topic) => (
-    topic.code?.trim() && topic.code.trim().length <= 64
-    && topic.name?.trim() && topic.name.trim().length <= 255
+  return module.topics.every((topic) => (
+    topic.name?.trim() && topic.name.trim().length <= 255
   ));
 };
 
@@ -32,7 +30,7 @@ export const trainingModuleInput = (module, decodeId) => ({
   minimumAttendancePercentage: String(module.minimumAttendancePercentage).trim(),
   programmeIds: module.programmes.map((plan) => decodeId(plan.id)),
   topics: module.topics.map((topic) => ({
-    ...(topic.id ? { id: topic.id } : {}), code: topic.code.trim(), name: topic.name.trim(),
+    ...(topic.id ? { id: topic.id } : {}), name: topic.name.trim(),
   })),
 });
 
