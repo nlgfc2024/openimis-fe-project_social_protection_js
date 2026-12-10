@@ -160,6 +160,15 @@ export function fetchGroupBeneficiaries(modulesManager, params) {
   return graphql(payload, ACTION_TYPE.SEARCH_PROJECT_ELIGIBLE_GROUP_BENEFICIARIES);
 }
 
+export function fetchBlockedWorkBeneficiaryIds(projectId, beneficiaryIds, isGroup) {
+  return graphqlWithVariables(
+    `query ($project: UUID!, $ids: [UUID!]!, $isGroup: Boolean!) {
+      blockedWorkBeneficiaryIds(projectId: $project, beneficiaryIds: $ids, isGroup: $isGroup)
+    }`,
+    { project: decodeTrainingReferenceId(projectId, decodeId), ids: beneficiaryIds, isGroup },
+  );
+}
+
 function formatProjectGQL(project) {
   // The type is read-only; only TRAINING sends a manually entered name.
   // An explicitly cleared known place must be sent as an empty string because it

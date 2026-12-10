@@ -369,6 +369,7 @@ function BeneficiaryTable({
   onQueryChange,
   fetchingBeneficiaries,
   onSelectionChange,
+  disabledSelectionTitle,
   tableTitle,
   actions,
   isGroup,
@@ -693,9 +694,11 @@ function BeneficiaryTable({
         isLoading={fetchingBeneficiaries}
         options={{
           selection: isSelectable,
-          selectionProps: {
+          selectionProps: (rowData) => ({
             color: 'primary',
-          },
+            disabled: Boolean(rowData.tableData?.disabled),
+            title: rowData.tableData?.disabled ? disabledSelectionTitle : undefined,
+          }),
           search: true,
           filtering: !attendanceMode,
           paging: true,
@@ -721,9 +724,10 @@ function BeneficiaryTable({
           },
           rowStyle: (rowData, index) => ({
             height: attendanceMode ? '40px' : '42px',
-            backgroundColor: attendanceMode && index % 2 === 1
-              ? theme.palette.action.hover
-              : undefined,
+            opacity: rowData?.tableData?.disabled ? 0.65 : 1,
+            backgroundColor: rowData?.tableData?.disabled
+              ? theme.palette.action.disabledBackground
+              : (attendanceMode && index % 2 === 1 ? theme.palette.action.hover : undefined),
           }),
           doubleHorizontalScroll: false,
           tableLayout: 'fixed',
