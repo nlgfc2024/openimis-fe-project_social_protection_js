@@ -39,7 +39,7 @@ const PROJECT_FULL_PROJECTION = (modulesManager) => [
   ] : []),
   'targetBeneficiaries',
   'workingDays',
-  'activity {id, name}',
+  'activity {id, name, abbreviation}',
   'location' + modulesManager.getProjection('location.Location.FlatProjection'),
   // Malawi (sprint) fields
   'microCatchment {id, name, code}',
