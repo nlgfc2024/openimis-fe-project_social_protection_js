@@ -167,6 +167,28 @@ export function fetchGroupBeneficiaries(modulesManager, params) {
   return graphql(payload, ACTION_TYPE.SEARCH_PROJECT_ELIGIBLE_GROUP_BENEFICIARIES);
 }
 
+// Query conflicts only for the visible candidate page, preserving the normal
+// beneficiary search, filters, ordering and pagination.
+export function fetchProjectAssignmentConflicts({ projectId, beneficiaryIds, isGroup }) {
+  return graphqlWithVariables(
+    `query ($projectId: UUID!, $beneficiaryIds: [UUID]!, $group: Boolean!) {
+      projectAssignmentConflicts(
+        projectId: $projectId,
+        beneficiaryIds: $beneficiaryIds,
+        group: $group
+      ) { beneficiaryId projectName }
+    }`,
+    {
+      // Project IDs are UUIDs here (unlike Relay-encoded beneficiary IDs).
+      // Decoding this value as Base64 causes the browser's `atob` failure.
+      projectId,
+      beneficiaryIds,
+      group: isGroup,
+    },
+    'PROJECT_SOCIAL_PROTECTION_ASSIGNMENT_CONFLICTS',
+  );
+}
+
 function formatProjectGQL(project) {
   // The type is read-only; only TRAINING sends a manually entered name.
   // An explicitly cleared known place must be sent as an empty string because it

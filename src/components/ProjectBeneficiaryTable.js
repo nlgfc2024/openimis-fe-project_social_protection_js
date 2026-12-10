@@ -36,7 +36,7 @@ import {
   fetchTrainingAttendanceTopics,
 } from '../actions';
 import { downloadLogSheetPdf } from '../util/log-sheet-export';
-import { hasAttendanceChanges } from '../util/trainingAttendance';
+import { attendanceCheckboxValue, hasAttendanceChanges } from '../util/trainingAttendance';
 
 function BaseProjectBeneficiaryTable({
   project,
@@ -77,7 +77,9 @@ function BaseProjectBeneficiaryTable({
 
   const dispatch = useDispatch();
 
-  const handleTimeEntryChange = useCallback((enrollmentId, dayKey, value, originalEntry, rowData) => {
+  const handleTimeEntryChange = useCallback((enrollmentId, dayKey, checked, originalEntry, rowData) => {
+    const snapshot = attendanceSnapshotRef.current[enrollmentId] || {};
+    const value = attendanceCheckboxValue(checked, snapshot[dayKey]?.percentComplete);
     setPendingChanges((prev) => {
       const existing = prev[enrollmentId];
       const oldData = existing?.oldData || rowData;
@@ -94,8 +96,7 @@ function BaseProjectBeneficiaryTable({
           },
         },
       };
-      newData.attendanceDirty = hasAttendanceChanges(newData.projectTimeEntriesDict,
-        attendanceSnapshotRef.current[enrollmentId] || {});
+      newData.attendanceDirty = hasAttendanceChanges(newData.projectTimeEntriesDict, snapshot);
 
       const nextChanges = {
         ...prev,
@@ -108,7 +109,9 @@ function BaseProjectBeneficiaryTable({
       pendingChangesRef.current = nextChanges;
       return nextChanges;
     });
+    return value;
   }, []);
+  const hasPendingAttendanceChanges = Object.values(pendingChanges).some(({ newData }) => newData.attendanceDirty);
 
   const mergedBeneficiaries = useMemo(() => (beneficiaries || []).map((row) => {
     const changes = pendingChanges[row.enrollmentId];
@@ -227,7 +230,9 @@ function BaseProjectBeneficiaryTable({
     const scrollContainer = materialTableRef.current?.tableContainerDiv?.current;
     if (!scrollContainer) return;
 
-    const headerCells = scrollContainer.querySelectorAll('thead th');
+    const headerRow = scrollContainer.querySelector('table thead tr:last-child');
+    if (!headerRow) return;
+    const headerCells = headerRow.querySelectorAll('th');
     const firstTopic = [...(project.trainingTopics || [])].sort((a, b) => a.sequence - b.sequence)[0];
     const firstLabel = project.projectType === 'TRAINING' ? firstTopic?.code || '1' : '1';
     const targetHeader = Array.from(headerCells).find((th) => th.textContent.trim() === firstLabel);
@@ -252,6 +257,7 @@ function BaseProjectBeneficiaryTable({
     const isEditing = materialTable.dataManager.bulkEditOpen;
 
     if (isEditing) {
+      if (!Object.values(pendingChangesRef.current).some(({ newData }) => newData.attendanceDirty)) return;
       const timeEntries = [];
       // Read the rows directly from MaterialTable. These are the values visible
       // in the editor and include every cell changed during the edit session.
@@ -292,7 +298,7 @@ function BaseProjectBeneficiaryTable({
 
           const normalizedNew = Number(newPercent);
 
-          if (oldPercent !== normalizedNew) {
+          if (oldPercent == null || oldPercent === '' || Number(oldPercent) !== normalizedNew) {
             timeEntries.push({
               id: newEntry?.id || oldEntry?.id || null,
               enrollmentId: newData.enrollmentId,
@@ -433,7 +439,7 @@ function BaseProjectBeneficiaryTable({
                 color="primary"
                 size="small"
                 onClick={handleToggleEdit}
-                disabled={attendanceSaving}
+                disabled={attendanceSaving || (bulkEditOpen && !hasPendingAttendanceChanges)}
               >
                 <Typography variant="body2" noWrap>
                   {bulkEditOpen

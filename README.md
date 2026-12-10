@@ -1,5 +1,16 @@
 # Project social protection frontend
 
+## Deployment type for other modules
+
+The deployment type comes from the backend's `project_type` (`WORK` or `TRAINING`),
+and a missing value counts as `WORK`. Other modules read it through the ref
+`projectSocialProtection.isTrainingDeployment`, a function of the modules manager:
+
+```js
+const isTraining = modulesManager.getRef('projectSocialProtection.isTrainingDeployment');
+if (isTraining?.(modulesManager)) { /* training-only UI */ }
+```
+
 ## Configurable Training creation fields
 
 The creation form obtains its field settings from the backend's

@@ -24,6 +24,7 @@ import {
 import {
   fetchBeneficiaries,
   fetchGroupBeneficiaries,
+  fetchProjectAssignmentConflicts,
   enrollProject,
   enrollGroupProject,
 } from '../actions';
@@ -73,6 +74,7 @@ function ProjectEnrollmentDialog({
   enrolledBeneficiaries,
   isGroup,
   fetchBeneficiaries,
+  fetchAssignmentConflicts,
   fetchingBeneficiaries,
   fetchingEnrolledBeneficiaries,
   enroll,
@@ -212,7 +214,7 @@ function ProjectEnrollmentDialog({
 
     const response = await fetchBeneficiaries(modulesManager, gqlFilters);
     const payload = response?.payload?.data?.[payloadField] || {};
-    const rows = (payload.edges || []).map(({ node }) => {
+    const candidateRows = (payload.edges || []).map(({ node }) => {
       const decodedId = decodeId(node.id);
       return {
         ...node,
@@ -221,6 +223,38 @@ function ProjectEnrollmentDialog({
         tableData: {
           ...node.tableData,
           checked: selectedIds.has(decodedId),
+        },
+      };
+    });
+
+    const conflictsResponse = candidateRows.length
+      ? await fetchAssignmentConflicts({
+        projectId: project.id,
+        beneficiaryIds: candidateRows.map((row) => row.id),
+        isGroup,
+      })
+      : null;
+    const conflicts = conflictsResponse?.payload?.data?.projectAssignmentConflicts || [];
+    const conflictsByBeneficiaryId = new Map(conflicts.map((conflict) => [
+      conflict.beneficiaryId,
+      conflict.projectName,
+    ]));
+    // A concurrent assignment can make a previously selected row unavailable
+    // while this dialog is open. Never submit it from stale local state.
+    if (conflictsByBeneficiaryId.size) {
+      setSelectedIds((previousIds) => new Set(
+        [...previousIds].filter((id) => !conflictsByBeneficiaryId.has(id)),
+      ));
+    }
+    const rows = candidateRows.map((row) => {
+      const hasAssignmentConflict = conflictsByBeneficiaryId.has(row.id);
+      return {
+        ...row,
+        assignmentConflict: hasAssignmentConflict,
+        assignmentConflictProjectName: conflictsByBeneficiaryId.get(row.id),
+        tableData: {
+          ...row.tableData,
+          checked: hasAssignmentConflict ? false : row.tableData.checked,
         },
       };
     });
@@ -247,7 +281,9 @@ function ProjectEnrollmentDialog({
     const selectedIdsCopy = new Set(selectedIds);
 
     const currentPageIds = new Set(pageData.map((row) => row.id));
-    const newlySelectedIds = new Set(selectedRows.map((row) => row.id));
+    const newlySelectedIds = new Set(selectedRows
+      .filter((row) => !row.assignmentConflict)
+      .map((row) => row.id));
 
     // remove deselected
     currentPageIds.forEach((id) => {
@@ -414,6 +450,15 @@ function ProjectEnrollmentDialog({
             isGroup={isGroup}
             appliedFilters={filters}
             appliedPageSize={pageSize}
+            isSelectionDisabled={(row) => row.assignmentConflict}
+            selectionDisabledTitle={(row) => (row.assignmentConflictProjectName
+              ? formatMessageWithValues(
+                intl,
+                MODULE_NAME,
+                'projectBeneficiaries.alreadyAssignedToProject',
+                { project: row.assignmentConflictProjectName },
+              )
+              : translate('projectBeneficiaries.alreadyAssigned'))}
           />
         </DialogContent>
 
@@ -462,6 +507,7 @@ const mapStateToPropsBeneficiary = (state) => ({
 
 const mapDispatchToPropsBeneficiary = (dispatch) => bindActionCreators({
   fetchBeneficiaries,
+  fetchAssignmentConflicts: fetchProjectAssignmentConflicts,
   enroll: enrollProject,
   coreAlert,
   journalize,
@@ -476,6 +522,7 @@ const mapStateToPropsGroupBeneficiary = (state) => ({
 
 const mapDispatchToPropsGroupBeneficiary = (dispatch) => bindActionCreators({
   fetchBeneficiaries: fetchGroupBeneficiaries,
+  fetchAssignmentConflicts: fetchProjectAssignmentConflicts,
   enroll: enrollGroupProject,
   coreAlert,
   journalize,
