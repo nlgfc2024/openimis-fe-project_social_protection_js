@@ -71,7 +71,7 @@ const Head = load('components/ProjectHeadPanel.js', {
   'react-intl': { injectIntl: identity },
   '@openimis/fe-core': { FormPanel: React.Component, NumberInput: 'NumberInput', TextInput: 'TextInput',
     PublishedComponent: 'PublishedComponent', formatMessage: (_, __, key) => key, withModulesManager: identity },
-  '../constants': { MODULE_NAME: 'projectSocialProtection', getMaxTargetBeneficiaries: () => 200 },
+  '../constants': { MODULE_NAME: 'projectSocialProtection', getMaxTargetBeneficiaries: () => 200, getLocationLevels: () => 2 },
   '../pickers/ActivityPicker': 'ActivityPicker', '../pickers/TrainingModulePicker': 'TrainingModulePicker',
   '../pickers/ProjectStatusPicker': 'StatusPicker', '../pickers/HotspotPicker': 'HotspotPicker',
   '../pickers/UserPicker': 'UserPicker', '../util/trainingFormConfig': helpers,
