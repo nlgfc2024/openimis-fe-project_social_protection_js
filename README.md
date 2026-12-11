@@ -11,6 +11,18 @@ const isTraining = modulesManager.getRef('projectSocialProtection.isTrainingDepl
 if (isTraining?.(modulesManager)) { /* training-only UI */ }
 ```
 
+## Micro-catchments on project lists
+
+The project and training lists show Micro-Catchment and Hotspot filters and columns (including the CSV export).
+Programmes that don't use micro-catchments (e.g. the urban UMEP) turn them off in the `fe-project_social_protection`
+module configuration:
+
+```json
+{ "showMicroCatchments": false }
+```
+
+The default is `true`. The training creation form has its own field settings (next section).
+
 ## Configurable Training creation fields
 
 The creation form obtains its field settings from the backend's

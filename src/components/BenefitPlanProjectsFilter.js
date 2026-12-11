@@ -5,11 +5,13 @@ import {
   decodeId,
   Filter,
   PublishedComponent,
+  useModulesManager,
 } from '@openimis/fe-core';
 import {
   BENEFIT_PLAN_TYPE,
   CONTAINS_LOOKUP,
   MODULE_NAME,
+  showsMicroCatchments,
 } from '../constants';
 import ProjectStatusPicker from '../pickers/ProjectStatusPicker';
 import ActivityPicker from '../pickers/ActivityPicker';
@@ -27,6 +29,7 @@ function ProjectFilter({
   standalone = false,
   classes,
 }) {
+  const modulesManager = useModulesManager();
   const filterValue = (key) => (
     filters?.[key]?.value ?? null
   );
@@ -100,19 +103,21 @@ function ProjectFilter({
     }] : []),
     { name: 'status', component: ProjectStatusPicker, props: { nullLabel: 'any', withNull: true } },
     { name: 'activity', component: ActivityPicker },
-    {
-      name: 'microCatchment',
-      component: PublishedComponent,
-      props: {
-        pubRef: 'location.MicroCatchmentPicker',
-        onChange: handleMicroCatchmentChange,
+    ...(showsMicroCatchments(modulesManager) ? [
+      {
+        name: 'microCatchment',
+        component: PublishedComponent,
+        props: {
+          pubRef: 'location.MicroCatchmentPicker',
+          onChange: handleMicroCatchmentChange,
+        },
       },
-    },
-    {
-      name: 'hotspot',
-      component: HotspotPicker,
-      props: { onChange: handleHotspotChange },
-    },
+      {
+        name: 'hotspot',
+        component: HotspotPicker,
+        props: { onChange: handleHotspotChange },
+      },
+    ] : []),
   ];
 
   return (
