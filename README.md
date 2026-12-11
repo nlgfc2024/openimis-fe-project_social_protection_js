@@ -63,6 +63,10 @@ The catalogue is under **Administration > Training modules**, at
 `/front/trainingModules`. Viewing requires Activity search right **208001**;
 create, edit, and delete require **208002**, **208003**, and **208004** respectively.
 
+Each module has a **Minimum attendance (%)** (default 80, above 0 and at most 100):
+the share of its topics a participant must attend before the attendance-grant
+rule pays them. The list shows it next to the topic count.
+
 If a deployment configures `fe-core.menus`, its Administration submenu list must
 include the contribution ID below. The core menu renderer hides contributions
 that are omitted from a configured list, even when the user has the required right.

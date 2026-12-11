@@ -6,9 +6,20 @@ export const moveTopic = (topics, index, offset) => {
   return ordered;
 };
 
+// Matches the backend: above 0, at most 100, at most two decimals.
+export const DEFAULT_MINIMUM_ATTENDANCE_PERCENTAGE = '80';
+export const validMinimumAttendance = (value) => {
+  const text = String(value ?? '').trim();
+  return /^\d+(\.\d{1,2})?$/.test(text) && Number(text) > 0 && Number(text) <= 100;
+};
+
+// The backend returns two decimals ("80.00"); show "80" and "90.5".
+export const formatPercentage = (value) => (value === null || value === undefined || value === ''
+  ? '' : String(Number(value)));
+
 export const validTrainingModule = (module) => {
   if (!module?.name?.trim() || module.name.trim().length > 255 || !module.programmes?.length
-      || !module.topics?.length) return false;
+      || !module.topics?.length || !validMinimumAttendance(module.minimumAttendancePercentage)) return false;
   return module.topics.every((topic) => (
     topic.name?.trim() && topic.name.trim().length <= 255
   ));
@@ -16,6 +27,7 @@ export const validTrainingModule = (module) => {
 
 export const trainingModuleInput = (module, decodeId) => ({
   name: module.name.trim(),
+  minimumAttendancePercentage: String(module.minimumAttendancePercentage).trim(),
   programmeIds: module.programmes.map((plan) => decodeId(plan.id)),
   topics: module.topics.map((topic) => ({
     ...(topic.id ? { id: topic.id } : {}), name: topic.name.trim(),

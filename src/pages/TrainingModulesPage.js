@@ -19,7 +19,10 @@ import { isTrainingDeployment } from '../util/projectDeployment';
 import TrainingModulesFilter from '../components/TrainingModulesFilter';
 import TrainingModuleHeadPanel from '../components/TrainingModuleHeadPanel';
 import { fetchTrainingModules, saveTrainingModule, deleteTrainingModule } from '../trainingCatalogueActions';
-import { validTrainingModule, trainingModuleInput, trainingCatalogueError } from '../util/trainingCatalogue';
+import {
+  validTrainingModule, trainingModuleInput, trainingCatalogueError, DEFAULT_MINIMUM_ATTENDANCE_PERCENTAGE,
+  formatPercentage,
+} from '../util/trainingCatalogue';
 
 const useStyles = makeStyles((theme) => ({
   page: { padding: theme.spacing(2) },
@@ -109,22 +112,38 @@ export default function TrainingModulesPage() {
         fetchedItems={list.fetched} errorItems={list.error}
         tableTitle={t('trainingModules.title')} defaultFilters={{}} defaultOrderBy="name"
         defaultPageSize={DEFAULT_PAGE_SIZE} rowsPerPageOptions={ROWS_PER_PAGE_OPTIONS}
-        headers={() => ['trainingModules.name', 'trainingModules.programmes', 'trainingModules.topicCount', 'trainingModules.actions']}
+        headers={() => [
+          'trainingModules.name', 'trainingModules.programmes', 'trainingModules.topicCount',
+          'trainingModules.minimumAttendance', 'trainingModules.actions',
+        ]}
         itemFormatters={() => [
           (module) => module.name,
           (module) => module.programmes.map((plan) => `${plan.code} ${plan.name}`).join(', '),
           (module) => module.topics.length,
+          (module) => formatPercentage(module.minimumAttendancePercentage),
           (module) => <>
             {rights.includes(RIGHT_ACTIVITY_UPDATE) && <IconButton aria-label={t('trainingModules.edit')}
-              onClick={() => { setError(''); setEdited({ ...module, topics: module.topics.map((topic) => ({ ...topic })) }); }}>
+              onClick={() => {
+                setError('');
+                setEdited({
+                  ...module,
+                  minimumAttendancePercentage: formatPercentage(module.minimumAttendancePercentage),
+                  topics: module.topics.map((topic) => ({ ...topic })),
+                });
+              }}>
               <EditIcon /></IconButton>}
             {rights.includes(RIGHT_ACTIVITY_DELETE) && <IconButton aria-label={t('trainingModules.delete')}
               onClick={() => { setError(''); setDeleting(module); }}><DeleteIcon /></IconButton>}
           </>,
-        ]} sorts={() => [['name', true], null, null, null]} rowIdentifier={(module) => module.uuid}
+        ]} sorts={() => [['name', true], null, null, null, null]} rowIdentifier={(module) => module.uuid}
         searcherActions={[{ label: t('trainingModules.create'), icon: <AddIcon />,
           authorized: rights.includes(RIGHT_ACTIVITY_CREATE), onClick: () => {
-            setError(''); setEdited({ name: '', programmes: [], topics: [{ key: 'initial', name: '' }] });
+            setError(''); setEdited({
+              name: '',
+              minimumAttendancePercentage: DEFAULT_MINIMUM_ATTENDANCE_PERCENTAGE,
+              programmes: [],
+              topics: [{ key: 'initial', name: '' }],
+            });
           } }]} enableActionButtons={false} enableHeaderActionButtons />
 
       <Dialog open={Boolean(edited)} maxWidth="lg" fullWidth aria-labelledby="training-module-dialog-title"

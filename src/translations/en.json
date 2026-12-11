@@ -7,6 +7,8 @@
   "trainingModules.title": "Project modules",
   "trainingModules.name": "Module name",
   "trainingModules.programmes": "Programmes",
+  "trainingModules.minimumAttendance": "Minimum attendance (%)",
+  "trainingModules.minimumAttendance.invalid": "Enter a percentage above 0 and at most 100",
   "trainingModules.topics": "Topics",
   "trainingModules.topicCount": "Number of topics",
   "trainingModules.sequence": "Order",
