@@ -17,6 +17,7 @@ import { trainingFieldRule } from '../util/trainingFormConfig';
 import HotspotPicker from '../pickers/HotspotPicker';
 import UserPicker from '../pickers/UserPicker';
 import {
+  getLocationLevels,
   getMaxTargetBeneficiaries,
   MODULE_NAME,
 } from '../constants';
@@ -68,6 +69,10 @@ class ProjectHeadPanel extends FormPanel {
     // The District is kept as a transient field; fall back to deriving it from the
     // stored TA (project.location) so it displays correctly when editing.
     const district = project?.district || findLocationByType(project?.location, 'R');
+    // With a third level (e.g. UMEP's Ward) the project sits there and the TA is a step to it, kept like the District
+    const thirdLevel = getLocationLevels(this.props.modulesManager) > 2;
+    const ta = thirdLevel ? (project?.ta || findLocationByType(project?.location, 'D')) : null;
+    const levelLabel = (level, fallback) => formatMessage(intl, MODULE_NAME, thirdLevel ? `location.locationType.${level}` : fallback);
 
     const content = (
       <Grid container className={classes.item}>
@@ -114,7 +119,7 @@ class ProjectHeadPanel extends FormPanel {
           <PublishedComponent
             pubRef="location.MwDistrictPicker"
             module="projectSocialProtection"
-            label={formatMessage(intl, MODULE_NAME, 'project.district')}
+            label={levelLabel(0, 'project.district')}
             required={required('district', true)}
             withNull={false}
             readOnly={isReadOnly('district')}
@@ -124,6 +129,7 @@ class ProjectHeadPanel extends FormPanel {
               if (district?.uuid !== v?.uuid) {
                 this.updateAttributes({
                   district: v,
+                  ...(thirdLevel ? { ta: null } : {}),
                   location: null,
                   microCatchment: null,
                   hotspot: null,
@@ -137,15 +143,17 @@ class ProjectHeadPanel extends FormPanel {
           <PublishedComponent
             pubRef="location.MwTAPicker"
             module="projectSocialProtection"
-            label={formatMessage(intl, MODULE_NAME, 'project.ta')}
+            label={levelLabel(1, 'project.ta')}
             required={required('location', true)}
             withNull={false}
             readOnly={isReadOnly('location', !district)}
             parentLocation={district}
-            value={project?.location}
+            value={thirdLevel ? ta : project?.location}
             onChange={(v) => {
               if (!v?.uuid) return;
-              if (project?.location?.uuid !== v?.uuid) {
+              if (thirdLevel) {
+                if (ta?.uuid !== v?.uuid) this.updateAttributes({ ta: v, location: null });
+              } else if (project?.location?.uuid !== v?.uuid) {
                 this.updateAttributes({
                   microCatchment: null,
                   hotspot: null,
@@ -157,6 +165,24 @@ class ProjectHeadPanel extends FormPanel {
             }}
           />
         </Grid>
+
+        {thirdLevel && (
+          <Grid item xs={4} className={classes.item} data-training-field="location">
+            <PublishedComponent
+              pubRef="location.LocationPicker"
+              locationLevel={2}
+              label={levelLabel(2)}
+              required={required('location', true)}
+              readOnly={isReadOnly('location', !ta)}
+              parentLocation={ta}
+              value={ta && project?.location?.uuid !== ta.uuid ? project?.location : null}
+              onChange={(v) => {
+                if (!v?.uuid || project?.location?.uuid === v.uuid) return;
+                this.updateAttributes({ microCatchment: null, hotspot: null, location: v });
+              }}
+            />
+          </Grid>
+        )}
 
         <Grid item xs={4} className={classes.item} data-training-field="microCatchment">
           <PublishedComponent
