@@ -29,6 +29,16 @@ export const showsMicroCatchments = (modulesManager) => modulesManager?.getConf(
   true,
 ) !== false;
 
+// Location levels on project screens: 2 = District and TA (default), 3 adds the next level (e.g. UMEP's Ward)
+export const MIN_LOCATION_LEVELS = 2;
+export const MAX_LOCATION_LEVELS = 3;
+export const getLocationLevels = (modulesManager) => {
+  const levels = Number(modulesManager?.getConf(MODULE_CONF_NAME, 'locationLevels', MIN_LOCATION_LEVELS));
+  return Number.isInteger(levels) && levels >= MIN_LOCATION_LEVELS && levels <= MAX_LOCATION_LEVELS
+    ? levels
+    : MIN_LOCATION_LEVELS;
+};
+
 // Project rights (owned by project_social_protection BE config).
 export const RIGHT_PROJECT_SEARCH = 209001;
 export const RIGHT_PROJECT_CREATE = 209002;
