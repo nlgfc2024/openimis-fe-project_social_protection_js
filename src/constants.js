@@ -22,6 +22,13 @@ export const getMaxTargetBeneficiaries = (modulesManager) => {
     : DEFAULT_MAX_TARGET_BENEFICIARIES;
 };
 
+// Micro-catchment and hotspot filters and columns on project lists; off on urban programmes (e.g. UMEP)
+export const showsMicroCatchments = (modulesManager) => modulesManager?.getConf(
+  MODULE_CONF_NAME,
+  'showMicroCatchments',
+  true,
+) !== false;
+
 // Project rights (owned by project_social_protection BE config).
 export const RIGHT_PROJECT_SEARCH = 209001;
 export const RIGHT_PROJECT_CREATE = 209002;
