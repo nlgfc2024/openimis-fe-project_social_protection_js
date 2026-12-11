@@ -1,5 +1,6 @@
 import React from 'react';
 import { Grid } from '@material-ui/core';
+import { withStyles } from '@material-ui/core/styles';
 import {
   decodeId,
   Filter,
@@ -14,10 +15,17 @@ import ProjectStatusPicker from '../pickers/ProjectStatusPicker';
 import ActivityPicker from '../pickers/ActivityPicker';
 import HotspotPicker from '../pickers/HotspotPicker';
 
+const styles = (theme) => ({
+  locationField: {
+    padding: theme.spacing(1),
+  },
+});
+
 function ProjectFilter({
   filters,
   onChangeFilters = () => {},
   standalone = false,
+  classes,
 }) {
   const filterValue = (key) => (
     filters?.[key]?.value ?? null
@@ -121,7 +129,7 @@ function ProjectFilter({
       ]}
       checkboxesInOptionsRow
     >
-      <Grid item xs={6}>
+      <Grid item xs={6} className={classes.locationField}>
         <PublishedComponent
           pubRef="location.MwDistrictPicker"
           value={filterValue('district')}
@@ -129,7 +137,7 @@ function ProjectFilter({
           onChange={(v) => handleDistrictChange(v)}
         />
       </Grid>
-      <Grid item xs={6}>
+      <Grid item xs={6} className={classes.locationField}>
         <PublishedComponent
           pubRef="location.MwTAPicker"
           parentLocation={filterValue('district')}
@@ -142,4 +150,4 @@ function ProjectFilter({
   );
 }
 
-export default ProjectFilter;
+export default withStyles(styles)(ProjectFilter);

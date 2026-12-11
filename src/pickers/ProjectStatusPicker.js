@@ -19,6 +19,7 @@ function ProjectStatusPicker(props) {
       withLabel={withLabel}
       withNull={withNull}
       nullLabel={nullLabel}
+      shrinkLabel={value != null}
     />
   );
 }
