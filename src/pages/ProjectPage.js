@@ -283,6 +283,7 @@ function ProjectPage({
         mandatoryFieldsEmpty={isMandatoryFieldsEmpty}
         canSave={canSave}
         save={handleSave}
+        saveButtonAlignment="right"
         HeadPanel={ProjectHeadPanel}
         trainingFormConfig={trainingFormConfig}
         Panels={[ProjectTabPanel]}
