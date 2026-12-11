@@ -89,6 +89,7 @@ function ProjectEnrollmentDialog({
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [pageData, setPageData] = useState([]);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [checkingWorkAssignments, setCheckingWorkAssignments] = useState(false);
   const [enrollmentError, setEnrollmentError] = useState(null);
   const translate = (key) => formatMessage(intl, MODULE_NAME, key);
   const tableTitle = formatMessageWithValues(
@@ -118,7 +119,7 @@ function ProjectEnrollmentDialog({
       setPageSize(newPageSize);
     }
 
-    const offset = page * pageSize;
+    const offset = page * newPageSize;
     const gqlFilters = [
       `benefitPlan_Id: "${project.benefitPlan.id}"`,
       'isDeleted: false',
@@ -212,6 +213,8 @@ function ProjectEnrollmentDialog({
       gqlFilters.push(`orderBy: ["${prefix}${convertFieldName(orderBy.field)}"]`);
     }
 
+    const isWork = project.projectType === 'WORK';
+    if (isWork) setCheckingWorkAssignments(true);
     const response = await fetchBeneficiaries(modulesManager, gqlFilters);
     const payload = response?.payload?.data?.[payloadField] || {};
     const candidateRows = (payload.edges || []).map(({ node }) => {
@@ -231,11 +234,20 @@ function ProjectEnrollmentDialog({
       ? await fetchAssignmentConflicts({
         projectId: project.id,
         beneficiaryIds: candidateRows.map((row) => row.id),
-        isGroup,
+        isGroup: Boolean(isGroup),
       })
       : null;
-    const conflicts = conflictsResponse?.payload?.data?.projectAssignmentConflicts || [];
-    const conflictsByBeneficiaryId = new Map(conflicts.map((conflict) => [
+    const conflicts = conflictsResponse?.payload?.data?.projectAssignmentConflicts;
+    if (isWork) {
+      if (response?.error || !response?.payload?.data?.[payloadField]
+        || (candidateRows.length && !Array.isArray(conflicts))) {
+        showEnrollmentError(translate('projectBeneficiaries.checkAssignmentsError'));
+        setPageData([]);
+        return { data: [], page, newPageSize, totalCount: 0 };
+      }
+      setCheckingWorkAssignments(false);
+    }
+    const conflictsByBeneficiaryId = new Map((conflicts || []).map((conflict) => [
       conflict.beneficiaryId,
       conflict.projectName,
     ]));
@@ -254,7 +266,8 @@ function ProjectEnrollmentDialog({
         assignmentConflictProjectName: conflictsByBeneficiaryId.get(row.id),
         tableData: {
           ...row.tableData,
-          checked: hasAssignmentConflict ? false : row.tableData.checked,
+          checked: !hasAssignmentConflict && row.tableData.checked,
+          disabled: hasAssignmentConflict,
         },
       };
     });
@@ -411,7 +424,7 @@ function ProjectEnrollmentDialog({
         ...row,
         tableData: {
           ...row.tableData,
-          checked: enrolledIds.has(row.id),
+          checked: !row.assignmentConflict && enrolledIds.has(row.id),
         },
       }));
       setPageData(updatedData);
@@ -469,7 +482,8 @@ function ProjectEnrollmentDialog({
             color="primary"
             autoFocus
             className={classes.saveButton}
-            disabled={fetchingEnrolledBeneficiaries || fetchingBeneficiaries || submittingMutation}
+            disabled={fetchingEnrolledBeneficiaries || fetchingBeneficiaries
+              || checkingWorkAssignments || submittingMutation}
           >
             {translate('projectBeneficiaries.save')}
           </Button>

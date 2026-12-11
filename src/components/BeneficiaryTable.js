@@ -731,7 +731,10 @@ function BeneficiaryTable({
             padding: cellPadding,
             color: theme.palette.primary.main,
           },
-          rowStyle: { height: attendanceMode ? '40px' : '42px' },
+          rowStyle: (rowData) => ({
+            height: attendanceMode ? '40px' : '42px',
+            opacity: isSelectionDisabled?.(rowData) ? 0.65 : undefined,
+          }),
           doubleHorizontalScroll: false,
           tableLayout: 'fixed',
           emptyRowsWhenPaging: false,
