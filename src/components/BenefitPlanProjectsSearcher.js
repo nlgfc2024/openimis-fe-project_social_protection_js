@@ -38,6 +38,7 @@ import {
   RIGHT_PROJECT_UPDATE,
   RIGHT_PROJECT_DELETE,
   BENEFIT_PLAN_TYPE,
+  showsMicroCatchments,
 } from '../constants';
 import {
   fetchBenefitPlanProjects,
@@ -210,10 +211,14 @@ function BenefitPlanProjectsSearcher({
     closeExportDialog();
   };
 
+  const microCatchments = showsMicroCatchments(modulesManager);
+  // Micro-catchment and hotspot columns only where the programme uses them; each column list below follows this
+  const ifMicroCatchments = (...items) => (microCatchments ? items : []);
+
   const headers = () => {
     const baseHeaders = [
       'location.locationType.0',
-      'project.microCatchment',
+      ...ifMicroCatchments('project.microCatchment'),
       'project.code',
       'project.name',
       'project.status',
@@ -221,7 +226,7 @@ function BenefitPlanProjectsSearcher({
       'project.assignedBeneficiariesCount',
       'project.activity',
       'project.workingDays',
-      'project.hotspot',
+      ...ifMicroCatchments('project.hotspot'),
       ...(standalone ? ['project.benefitPlan'] : []),
       'location.locationType.1',
     ];
@@ -246,8 +251,7 @@ function BenefitPlanProjectsSearcher({
     'workingDays',
     'location.parent.name',
     'location.name',
-    'microCatchment.name',
-    'hotspot.name',
+    ...ifMicroCatchments('microCatchment.name', 'hotspot.name'),
   ];
 
   const exportFieldsColumns = {
@@ -260,14 +264,16 @@ function BenefitPlanProjectsSearcher({
     working_days: formatMessage(intl, MODULE_NAME, 'project.workingDays'),
     location__parent__name: formatMessage(intl, MODULE_NAME, 'location.locationType.0'),
     location__name: formatMessage(intl, MODULE_NAME, 'location.locationType.1'),
-    micro_catchment__name: formatMessage(intl, MODULE_NAME, 'project.microCatchment'),
-    hotspot__name: formatMessage(intl, MODULE_NAME, 'project.hotspot'),
+    ...(microCatchments ? {
+      micro_catchment__name: formatMessage(intl, MODULE_NAME, 'project.microCatchment'),
+      hotspot__name: formatMessage(intl, MODULE_NAME, 'project.hotspot'),
+    } : {}),
   };
 
   const itemFormatters = () => {
     const baseFormatters = [
       (project) => locationFormatter(project?.location)[0] ?? '',
-      (project) => project.microCatchment?.name ?? '',
+      ...ifMicroCatchments((project) => project.microCatchment?.name ?? ''),
       (project) => project.code ?? '',
       (project) => project.name,
       (project) => formatMessage(intl, MODULE_NAME, `project.statusPicker.${project.status}`),
@@ -275,7 +281,7 @@ function BenefitPlanProjectsSearcher({
       (project) => project.assignedBeneficiariesCount ?? 0,
       (project) => project.activity?.name ?? '',
       (project) => project.workingDays,
-      (project) => project.hotspot?.name ?? '',
+      ...ifMicroCatchments((project) => project.hotspot?.name ?? ''),
       ...(standalone
         ? [(project) => project.benefitPlan?.name ?? '']
         : []),
@@ -325,7 +331,7 @@ function BenefitPlanProjectsSearcher({
 
   const sorts = () => [
     ['location', true],
-    ['microCatchment', true],
+    ...ifMicroCatchments(['microCatchment', true]),
     ['code', true],
     ['name', true],
     ['status', true],
@@ -333,7 +339,7 @@ function BenefitPlanProjectsSearcher({
     null,
     ['activity', true],
     ['workingDays', true],
-    ['hotspot', true],
+    ...ifMicroCatchments(['hotspot', true]),
     ...(standalone ? [['benefitPlan__name', true]] : []),
     ['location', true],
   ];
