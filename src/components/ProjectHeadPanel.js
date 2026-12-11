@@ -56,6 +56,7 @@ class ProjectHeadPanel extends FormPanel {
     const project = { ...edited };
     const isNewProject = !project?.id;
     const isTraining = project?.projectType === 'TRAINING';
+    const canCompleteTraining = !isNewProject && this.props.project?.status === 'IN_PROGRESS';
     const creationConfig = isTraining ? this.props.trainingFormConfig : null;
     const required = (field, fallback = false) => creationConfig
       ? trainingFieldRule(creationConfig, field).required : fallback;
@@ -252,7 +253,8 @@ class ProjectHeadPanel extends FormPanel {
         <Grid item xs={4} className={classes.item} data-training-field="status">
           <ProjectStatusPicker
             required={required('status', true)}
-            readOnly={readOnly || isNewProject}
+            readOnly={readOnly || (isTraining ? !canCompleteTraining : isNewProject)}
+            statuses={isTraining && canCompleteTraining ? ['IN_PROGRESS', 'COMPLETED'] : undefined}
             value={project?.status || 'PREPARATION'}
             onChange={(v) => this.updateAttribute('status', v)}
             withNull={false}

@@ -4,14 +4,14 @@ import { PROJECT_STATUS_LIST } from '../constants';
 
 function ProjectStatusPicker(props) {
   const {
-    required, readOnly, onChange, value, withLabel, withNull, nullLabel,
+    required, readOnly, onChange, value, withLabel, withNull, nullLabel, statuses = PROJECT_STATUS_LIST,
   } = props;
 
   return (
     <ConstantBasedPicker
       module="projectSocialProtection"
       label="project.statusPicker"
-      constants={PROJECT_STATUS_LIST}
+      constants={statuses}
       required={required}
       readOnly={readOnly}
       onChange={onChange}
