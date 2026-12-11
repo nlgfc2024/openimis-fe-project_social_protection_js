@@ -11,6 +11,7 @@ import {
   BENEFIT_PLAN_TYPE,
   CONTAINS_LOOKUP,
   MODULE_NAME,
+  getLocationLevels,
   showsMicroCatchments,
 } from '../constants';
 import ProjectStatusPicker from '../pickers/ProjectStatusPicker';
@@ -30,6 +31,10 @@ function ProjectFilter({
   classes,
 }) {
   const modulesManager = useModulesManager();
+  const locationLevels = getLocationLevels(modulesManager);
+  const locationWidth = 12 / locationLevels;
+  // Choosing a level clears the levels below it
+  const clearBelow = (level) => (level < 2 && locationLevels > 2 ? [{ id: 'ward', value: null, filter: null }] : []);
   const filterValue = (key) => (
     filters?.[key]?.value ?? null
   );
@@ -43,7 +48,7 @@ function ProjectFilter({
       id: 'ta',
       value: null,
       filter: null,
-    }, {
+    }, ...clearBelow(0), {
       id: 'parentLocation',
       value: v,
       filter: v ? `parentLocation: "${v.uuid}", parentLocationLevel: 0` : null,
@@ -59,10 +64,24 @@ function ProjectFilter({
       id: 'ta',
       value: v,
       filter: null,
-    }, {
+    }, ...clearBelow(1), {
       id: 'parentLocation',
       value: v,
       filter: v ? `parentLocation: "${v.uuid}", parentLocationLevel: 1` : null,
+    }]);
+  };
+
+  // A ward narrows the TA's filter; clearing it falls back to the TA
+  const handleWardChange = (v) => {
+    const parent = v || filterValue('ta');
+    onChangeFilters([{
+      id: 'ward',
+      value: v,
+      filter: null,
+    }, {
+      id: 'parentLocation',
+      value: parent,
+      filter: parent ? `parentLocation: "${parent.uuid}", parentLocationLevel: ${v ? 2 : 1}` : null,
     }]);
   };
 
@@ -134,7 +153,7 @@ function ProjectFilter({
       ]}
       checkboxesInOptionsRow
     >
-      <Grid item xs={6} className={classes.locationField}>
+      <Grid item xs={locationWidth} className={classes.locationField}>
         <PublishedComponent
           pubRef="location.MwDistrictPicker"
           value={filterValue('district')}
@@ -142,7 +161,7 @@ function ProjectFilter({
           onChange={(v) => handleDistrictChange(v)}
         />
       </Grid>
-      <Grid item xs={6} className={classes.locationField}>
+      <Grid item xs={locationWidth} className={classes.locationField}>
         <PublishedComponent
           pubRef="location.MwTAPicker"
           parentLocation={filterValue('district')}
@@ -151,6 +170,19 @@ function ProjectFilter({
           onChange={(v) => handleTaChange(v)}
         />
       </Grid>
+      {locationLevels > 2 && (
+        <Grid item xs={locationWidth} className={classes.locationField}>
+          <PublishedComponent
+            pubRef="location.LocationPicker"
+            locationLevel={2}
+            parentLocation={filterValue('ta')}
+            readOnly={!filterValue('ta')}
+            value={filterValue('ward')}
+            withNull
+            onChange={(v) => handleWardChange(v)}
+          />
+        </Grid>
+      )}
     </Filter>
   );
 }
