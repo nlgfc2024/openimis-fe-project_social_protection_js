@@ -38,6 +38,7 @@ import {
   RIGHT_PROJECT_UPDATE,
   RIGHT_PROJECT_DELETE,
   BENEFIT_PLAN_TYPE,
+  getLocationLevels,
   showsMicroCatchments,
 } from '../constants';
 import {
@@ -214,6 +215,8 @@ function BenefitPlanProjectsSearcher({
   const microCatchments = showsMicroCatchments(modulesManager);
   // Micro-catchment and hotspot columns only where the programme uses them; each column list below follows this
   const ifMicroCatchments = (...items) => (microCatchments ? items : []);
+  // A third location level (e.g. UMEP's Ward) adds a column after the TA one
+  const ifThirdLevel = (...items) => (getLocationLevels(modulesManager) > 2 ? items : []);
 
   const headers = () => {
     const baseHeaders = [
@@ -229,6 +232,7 @@ function BenefitPlanProjectsSearcher({
       ...ifMicroCatchments('project.hotspot'),
       ...(standalone ? ['project.benefitPlan'] : []),
       'location.locationType.1',
+      ...ifThirdLevel('location.locationType.2'),
     ];
 
     if (rights.includes(RIGHT_PROJECT_UPDATE)) {
@@ -249,6 +253,7 @@ function BenefitPlanProjectsSearcher({
     'targetBeneficiaries',
     'assignedBeneficiariesCount',
     'workingDays',
+    ...ifThirdLevel('location.parent.parent.name'),
     'location.parent.name',
     'location.name',
     ...ifMicroCatchments('microCatchment.name', 'hotspot.name'),
@@ -262,8 +267,15 @@ function BenefitPlanProjectsSearcher({
     target_beneficiaries: formatMessage(intl, MODULE_NAME, 'project.targetBeneficiaries'),
     assigned_beneficiaries_count: formatMessage(intl, MODULE_NAME, 'project.assignedBeneficiariesCount'),
     working_days: formatMessage(intl, MODULE_NAME, 'project.workingDays'),
-    location__parent__name: formatMessage(intl, MODULE_NAME, 'location.locationType.0'),
-    location__name: formatMessage(intl, MODULE_NAME, 'location.locationType.1'),
+    // A project sits at the TA, or at the third level when there is one
+    ...(getLocationLevels(modulesManager) > 2 ? {
+      location__parent__parent__name: formatMessage(intl, MODULE_NAME, 'location.locationType.0'),
+      location__parent__name: formatMessage(intl, MODULE_NAME, 'location.locationType.1'),
+      location__name: formatMessage(intl, MODULE_NAME, 'location.locationType.2'),
+    } : {
+      location__parent__name: formatMessage(intl, MODULE_NAME, 'location.locationType.0'),
+      location__name: formatMessage(intl, MODULE_NAME, 'location.locationType.1'),
+    }),
     ...(microCatchments ? {
       micro_catchment__name: formatMessage(intl, MODULE_NAME, 'project.microCatchment'),
       hotspot__name: formatMessage(intl, MODULE_NAME, 'project.hotspot'),
@@ -286,6 +298,7 @@ function BenefitPlanProjectsSearcher({
         ? [(project) => project.benefitPlan?.name ?? '']
         : []),
       (project) => locationFormatter(project?.location)[1] ?? '',
+      ...ifThirdLevel((project) => locationFormatter(project?.location)[2] ?? ''),
     ];
 
     const formatters = [...baseFormatters];
@@ -342,6 +355,7 @@ function BenefitPlanProjectsSearcher({
     ...ifMicroCatchments(['hotspot', true]),
     ...(standalone ? [['benefitPlan__name', true]] : []),
     ['location', true],
+    ...ifThirdLevel(null),
   ];
 
   const benefitPlanProjectsFilter = (props) => (
