@@ -108,19 +108,19 @@ function ProjectFilter({
   ];
 
   return (
-    <Grid container>
-      <Filter
-        moduleName={MODULE_NAME}
-        filters={filters}
-        onChangeFilters={onChangeFilters}
-        filterFields={[
-          { name: 'name', label: 'project.name', lookup: CONTAINS_LOOKUP },
-        ]}
-        pickerFields={pickerFields}
-        checkboxFields={[
-          { name: 'isDeleted', label: 'project.isDeleted' },
-        ]}
-      />
+    <Filter
+      moduleName={MODULE_NAME}
+      filters={filters}
+      onChangeFilters={onChangeFilters}
+      filterFields={[
+        { name: 'name', label: 'project.name', lookup: CONTAINS_LOOKUP },
+      ]}
+      pickerFields={pickerFields}
+      checkboxFields={[
+        { name: 'isDeleted', label: 'project.isDeleted' },
+      ]}
+      checkboxesInOptionsRow
+    >
       <Grid item xs={6}>
         <PublishedComponent
           pubRef="location.MwDistrictPicker"
@@ -138,7 +138,7 @@ function ProjectFilter({
           onChange={(v) => handleTaChange(v)}
         />
       </Grid>
-    </Grid>
+    </Filter>
   );
 }
 
