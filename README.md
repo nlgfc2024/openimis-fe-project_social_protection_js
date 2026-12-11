@@ -23,6 +23,20 @@ module configuration:
 
 The default is `true`. The training creation form has its own field settings (next section).
 
+## Location levels on project screens
+
+Projects sit at the second location level (the TA) by default: the filter and the form show District and TA, and the
+list shows both. Set `locationLevels` to `3` to add the next level (e.g. UMEP's City, Constituency and Ward):
+
+```json
+{ "locationLevels": 3 }
+```
+
+The filter and list then add the third level, and in the form that level becomes the project's location, with the TA
+as the step to it. The form's `location` field settings apply to both pickers. Labels come from
+`location.locationType.<level>`, so each instance's language pack names the levels. Only `2` and `3` are accepted;
+anything else counts as `2`.
+
 ## Configurable Training creation fields
 
 The creation form obtains its field settings from the backend's
