@@ -89,7 +89,7 @@ function ProjectEnrollmentDialog({
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [pageData, setPageData] = useState([]);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [checkingWorkAssignments, setCheckingWorkAssignments] = useState(false);
+  const [checkingAssignments, setCheckingAssignments] = useState(false);
   const [enrollmentError, setEnrollmentError] = useState(null);
   const translate = (key) => formatMessage(intl, MODULE_NAME, key);
   const tableTitle = formatMessageWithValues(
@@ -213,8 +213,7 @@ function ProjectEnrollmentDialog({
       gqlFilters.push(`orderBy: ["${prefix}${convertFieldName(orderBy.field)}"]`);
     }
 
-    const isWork = project.projectType === 'WORK';
-    if (isWork) setCheckingWorkAssignments(true);
+    setCheckingAssignments(true);
     const response = await fetchBeneficiaries(modulesManager, gqlFilters);
     const payload = response?.payload?.data?.[payloadField] || {};
     const candidateRows = (payload.edges || []).map(({ node }) => {
@@ -238,15 +237,13 @@ function ProjectEnrollmentDialog({
       })
       : null;
     const conflicts = conflictsResponse?.payload?.data?.projectAssignmentConflicts;
-    if (isWork) {
-      if (response?.error || !response?.payload?.data?.[payloadField]
-        || (candidateRows.length && !Array.isArray(conflicts))) {
-        showEnrollmentError(translate('projectBeneficiaries.checkAssignmentsError'));
-        setPageData([]);
-        return { data: [], page, newPageSize, totalCount: 0 };
-      }
-      setCheckingWorkAssignments(false);
+    if (response?.error || !response?.payload?.data?.[payloadField]
+      || (candidateRows.length && !Array.isArray(conflicts))) {
+      showEnrollmentError(translate('projectBeneficiaries.checkAssignmentsError'));
+      setPageData([]);
+      return { data: [], page, newPageSize, totalCount: 0 };
     }
+    setCheckingAssignments(false);
     const conflictsByBeneficiaryId = new Map((conflicts || []).map((conflict) => [
       conflict.beneficiaryId,
       conflict.projectName,
@@ -471,7 +468,9 @@ function ProjectEnrollmentDialog({
                 'projectBeneficiaries.alreadyAssignedToProject',
                 { project: row.assignmentConflictProjectName },
               )
-              : translate('projectBeneficiaries.alreadyAssigned'))}
+              : translate(project.projectType === 'TRAINING'
+                ? 'projectBeneficiaries.assignedToConflictingTraining'
+                : 'projectBeneficiaries.alreadyAssigned'))}
           />
         </DialogContent>
 
@@ -483,7 +482,7 @@ function ProjectEnrollmentDialog({
             autoFocus
             className={classes.saveButton}
             disabled={fetchingEnrolledBeneficiaries || fetchingBeneficiaries
-              || checkingWorkAssignments || submittingMutation}
+              || checkingAssignments || submittingMutation}
           >
             {translate('projectBeneficiaries.save')}
           </Button>
