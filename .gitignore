@@ -13,3 +13,5 @@ dist
 .env.local
 *.log
 *:Zone.Identifier
+.yarn/install-state.gz
+.yarnrc.yml
